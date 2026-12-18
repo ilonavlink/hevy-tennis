@@ -1,0 +1,163 @@
+// Thin client for the Hevy public API (https://developers.hevy.com/docs).
+import { env } from "./env";
+
+export const HEVY_AUTHORIZE_URL = "https://hevy.com/oauth/authorize";
+const HEVY_TOKEN_URL = "https://hevy.com/api/token";
+const HEVY_API = "https://api.hevyapp.com";
+
+// ---------- OAuth ----------
+
+export type TokenResponse = {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  refresh_token: string;
+  user_id?: string;
+  username?: string;
+  profile_pic?: string | null;
+};
+
+async function postToken(params: Record<string, string>): Promise<TokenResponse> {
+  const res = await fetch(HEVY_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      ...params,
+      client_id: env.clientId,
+      client_secret: env.clientSecret,
+    }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new HevyError(`Token request failed (${res.status})`, res.status, await res.text());
+  }
+  return res.json();
+}
+
+export function exchangeCode(code: string) {
+  return postToken({ grant_type: "authorization_code", code });
+}
+
+/** Each refresh token works once: always persist the new one right away. */
+export function refreshTokens(refreshToken: string) {
+  return postToken({ grant_type: "refresh_token", refresh_token: refreshToken });
+}
+
+// ---------- API ----------
+
+export class HevyError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public body: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function hevyFetch<T>(
+  accessToken: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const res = await fetch(`${HEVY_API}${path}`, {
+    ...init,
+    headers: {
+      ...init.headers,
+      Authorization: `Bearer ${accessToken}`,
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+    },
+    cache: "no-store",
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new HevyError(`Hevy API ${init.method ?? "GET"} ${path} → ${res.status}`, res.status, text);
+  }
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+// ---------- Types (subset of the OpenAPI schema) ----------
+
+export type ExerciseType =
+  | "weight_reps"
+  | "reps_only"
+  | "bodyweight_reps"
+  | "bodyweight_assisted_reps"
+  | "duration"
+  | "weight_duration"
+  | "distance_duration"
+  | "short_distance_weight";
+
+export type ExerciseTemplate = {
+  id: string;
+  title: string;
+  type: ExerciseType | string;
+  primary_muscle_group: string;
+  secondary_muscle_groups: string[];
+  equipment?: string;
+  is_custom: boolean;
+};
+
+export type WorkoutSet = {
+  index: number;
+  type: string;
+  weight_kg: number | null;
+  reps: number | null;
+  distance_meters: number | null;
+  duration_seconds: number | null;
+  rpe: number | null;
+};
+
+export type Workout = {
+  id: string;
+  title: string;
+  description: string | null;
+  start_time: string;
+  end_time: string;
+  exercises: {
+    index: number;
+    title: string;
+    notes?: string | null;
+    exercise_template_id: string;
+    sets: WorkoutSet[];
+  }[];
+};
+
+// ---------- Endpoints used so far ----------
+
+export function getWorkouts(token: string, page = 1, pageSize = 10) {
+  return hevyFetch<{ page: number; page_count: number; workouts: Workout[] }>(
+    token,
+    `/v1/workouts?page=${page}&pageSize=${pageSize}`,
+  );
+}
+
+/** All exercise templates on the account (built-in + custom), 100 per page. */
+export async function getAllExerciseTemplates(token: string): Promise<ExerciseTemplate[]> {
+  const all: ExerciseTemplate[] = [];
+  for (let page = 1; ; page++) {
+    const res = await hevyFetch<{ page_count: number; exercise_templates: ExerciseTemplate[] }>(
+      token,
+      `/v1/exercise_templates?page=${page}&pageSize=100`,
+    );
+    all.push(...res.exercise_templates);
+    if (page >= res.page_count) break;
+  }
+  return all;
+}
+
+export function createCustomExercise(
+  token: string,
+  exercise: {
+    title: string;
+    exercise_type: ExerciseType;
+    equipment_category: string;
+    muscle_group: string;
+    other_muscles?: string[];
+  },
+) {
+  return hevyFetch<{ id: number | string }>(token, "/v1/exercise_templates", {
+    method: "POST",
+    body: JSON.stringify({ exercise }),
+  });
+}
