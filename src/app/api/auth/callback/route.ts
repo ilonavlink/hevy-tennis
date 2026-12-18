@@ -1,9 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
-import { applyTokens } from "@/lib/auth";
 import { exchangeCode, HevyError } from "@/lib/hevy";
 import { getSession } from "@/lib/session";
+import { saveTokens } from "@/lib/users";
 
 function sameString(a: string, b: string) {
   return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -30,7 +30,12 @@ export async function GET(request: NextRequest) {
 
   let failed: string | null = null;
   try {
-    applyTokens(s, await exchangeCode(code));
+    const tokens = await exchangeCode(code);
+    if (!tokens.user_id) throw new Error("Token response has no user_id");
+    await saveTokens(tokens.user_id, tokens);
+    s.userId = tokens.user_id;
+    s.username = tokens.username;
+    s.tennisTemplateId = undefined;
   } catch (e) {
     console.error("Hevy token exchange failed", e instanceof HevyError ? e.body : e);
     failed = "token_exchange_failed";

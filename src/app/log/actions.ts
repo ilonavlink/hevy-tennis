@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getFreshAccessToken } from "@/lib/auth";
+import { getUserToken } from "@/lib/auth";
 import { createWorkout, HevyError, toHevyRpe, type Workout } from "@/lib/hevy";
 import { getSession } from "@/lib/session";
 import { resolveTennisExercise } from "@/lib/tennis";
@@ -81,8 +81,9 @@ export async function logTennis(_prev: LogState, form: FormData): Promise<LogSta
   const title = String(form.get("title") ?? "").trim().slice(0, 100) || DEFAULT_TITLES[type];
 
   // ---- save to Hevy ----
-  const token = await getFreshAccessToken();
-  if (!token) redirect("/");
+  const user = await getUserToken();
+  if (!user) redirect("/");
+  const { token } = user;
   const session = await getSession();
 
   const post = (templateId: string) =>

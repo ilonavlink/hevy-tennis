@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { requireAccessToken } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { isConfigured } from "@/lib/env";
 import { HevyError } from "@/lib/hevy";
 import { loadActivities, userTimeZone } from "@/lib/activities";
 import { planWeek, tips } from "@/lib/advice";
 import { dayKey, summarize, usualTennisWeekdays } from "@/lib/load";
 import { tennisSessionFrom, type TennisSession } from "@/lib/tennis";
+import { getMatches, getSessionTypes, setUserTimeZone } from "@/lib/users";
+import { SetTypeButtons } from "./session-type";
 import { WeekSection } from "./week";
 import { formatSets, SESSION_LABELS } from "@/lib/tennis-format";
 import { getSession, isLoggedIn } from "@/lib/session";
@@ -33,8 +35,9 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
     return (
       <Shell>
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-          Not configured yet: fill in <code>HEVY_CLIENT_ID</code> and <code>HEVY_CLIENT_SECRET</code> in{" "}
-          <code>.env.local</code>, then restart <code>npm run dev</code>.
+          Not configured yet: fill in <code>HEVY_CLIENT_ID</code>, <code>HEVY_CLIENT_SECRET</code> and{" "}
+          <code>DATABASE_URL</code> in <code>.env.local</code>, run <code>npm run db:migrate</code>, then restart{" "}
+          <code>npm run dev</code>.
         </p>
       </Shell>
     );
@@ -60,26 +63,31 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
     );
   }
 
-  const token = await requireAccessToken("/");
+  const { userId, token } = await requireUser();
   const tz = await userTimeZone();
+  const today = dayKey(new Date(), tz);
+  const [types, upcoming] = await Promise.all([
+    getSessionTypes(userId),
+    getMatches(userId, today),
+    setUserTimeZone(userId, tz), // webhooks need it when no browser is around
+  ]);
   let data: Awaited<ReturnType<typeof loadActivities>> = { workouts: [], activities: [] };
   let apiError: string | null = null;
   try {
-    data = await loadActivities(token, tz);
+    data = await loadActivities(token, tz, types);
   } catch (e) {
     apiError = e instanceof HevyError ? `${e.message}: ${e.body}` : String(e);
   }
   const tennis = data.workouts
-    .map(tennisSessionFrom)
+    .map((w) => tennisSessionFrom(w, types.get(w.id)))
     .filter((t): t is TennisSession => t !== null)
     .slice(0, 10);
   const tennisIds = new Set(data.activities.filter((a) => a.kind === "tennis").map((a) => a.id));
   const other = data.workouts.filter((w) => !tennisIds.has(w.id)).slice(0, 5);
 
-  const today = dayKey(new Date(), tz);
   const summary = summarize(data.activities, today);
   const tennisWeekdays = usualTennisWeekdays(data.activities, today);
-  const matches: string[] = []; // match calendar arrives with the database
+  const matches = upcoming.map((m) => m.day);
   const plan = planWeek({ today, matches, tennisWeekdays });
   const advice = tips(summary, plan, matches);
   const fmt = (iso: string) => formatDate(iso, tz);
@@ -109,7 +117,14 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
       </Link>
 
       {apiError && <ErrorBox text={apiError} />}
-      {!apiError && <WeekSection summary={summary} plan={plan} tips={advice} tennisWeekdays={tennisWeekdays} />}
+      {!apiError && <WeekSection
+          summary={summary}
+          plan={plan}
+          tips={advice}
+          tennisWeekdays={tennisWeekdays}
+          matches={upcoming}
+          today={today}
+        />}
 
       <section className="space-y-2">
         <h2 className="font-semibold">Recent tennis</h2>
@@ -186,6 +201,7 @@ function TennisRow({ s, fmt }: { s: TennisSession; fmt: (iso: string) => string 
         <span className="text-neutral-500">{facts.join(" · ")}</span>
       </div>
       {s.notes && <p className="line-clamp-2 text-sm text-neutral-500">{s.notes}</p>}
+      {!s.type && <SetTypeButtons workoutId={s.workoutId} />}
       <div className="text-xs text-neutral-400">
         {s.source === "app" ? "Logged with Court & Gym" : "Logged in Hevy"}
       </div>

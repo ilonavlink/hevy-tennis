@@ -1,12 +1,11 @@
 import {
   createCustomExercise,
   getAllExerciseTemplates,
-  getWorkouts,
   HevyError,
   type ExerciseTemplate,
   type Workout,
 } from "./hevy";
-import { isOwnDescription, parseDetails, type TennisDetails } from "./tennis-format";
+import { isOwnDescription, parseDetails, type SessionType, type TennisDetails } from "./tennis-format";
 
 /**
  * The one custom exercise we create when the account has no tennis exercise.
@@ -85,7 +84,7 @@ export type TennisSession = TennisDetails & {
 };
 
 /** A workout is tennis if it has a tennis exercise or our 🎾 description. */
-export function tennisSessionFrom(w: Workout): TennisSession | null {
+export function tennisSessionFrom(w: Workout, typeOverride?: SessionType): TennisSession | null {
   const tennisExercises = w.exercises.filter((x) => TENNIS_RE.test(x.title));
   const own = isOwnDescription(w.description);
   if (!tennisExercises.length && !own) return null;
@@ -108,6 +107,8 @@ export function tennisSessionFrom(w: Workout): TennisSession | null {
   if (own) details.notes = parseDetails(w.description ?? "").notes;
   else details.notes = details.notes.replace(w.title, "").trim();
 
+  if (typeOverride) details.type = typeOverride;
+
   // Fall back to the set RPE Hevy stores (6–10) when the text has no effort.
   if (details.effort == null) {
     const rpe = tennisExercises.flatMap((x) => x.sets).find((s) => s.rpe != null)?.rpe;
@@ -122,16 +123,4 @@ export function tennisSessionFrom(w: Workout): TennisSession | null {
     durationMin: Math.round(seconds / 60),
     source: own ? "app" : "hevy",
   };
-}
-
-/** Recent workouts (Hevy pages are 10 long) and the tennis among them. */
-export async function getRecentWorkouts(token: string, pages = 3) {
-  const workouts: Workout[] = [];
-  for (let page = 1; page <= pages; page++) {
-    const res = await getWorkouts(token, page, 10);
-    workouts.push(...res.workouts);
-    if (page >= res.page_count) break;
-  }
-  const tennis = workouts.map(tennisSessionFrom).filter((s): s is TennisSession => s !== null);
-  return { workouts, tennis };
 }

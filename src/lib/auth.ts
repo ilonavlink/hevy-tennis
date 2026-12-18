@@ -1,40 +1,33 @@
 import { redirect } from "next/navigation";
-import { refreshTokens, type TokenResponse } from "./hevy";
-import { getSession, isLoggedIn, needsRefresh, type SessionData } from "./session";
-
-export function applyTokens(s: SessionData, t: TokenResponse) {
-  s.accessToken = t.access_token;
-  s.refreshToken = t.refresh_token;
-  s.expiresAt = Date.now() + t.expires_in * 1000;
-  // Refresh responses don't include the profile fields: keep the old ones.
-  if (t.user_id) s.userId = t.user_id;
-  if (t.username) s.username = t.username;
-  if (t.profile_pic !== undefined) s.profilePic = t.profile_pic;
-}
+import { getSession, isLoggedIn } from "./session";
+import { getAccessToken, NotConnectedError } from "./users";
 
 /**
- * For Server Components (which can't write cookies): returns a valid access
- * token, or redirects to the refresh route / home page.
+ * For pages: the signed-in user and a valid Hevy access token. Sends the
+ * visitor home when not connected, or when Hevy revoked the connection.
  */
-export async function requireAccessToken(returnTo: string): Promise<string> {
+export async function requireUser(): Promise<{ userId: string; token: string }> {
   const s = await getSession();
   if (!isLoggedIn(s)) redirect("/");
-  if (needsRefresh(s)) redirect(`/api/auth/refresh?next=${encodeURIComponent(returnTo)}`);
-  return s.accessToken!;
+  let token: string | null = null;
+  try {
+    token = await getAccessToken(s.userId);
+  } catch (e) {
+    if (!(e instanceof NotConnectedError)) throw e;
+  }
+  // Pages can't clear cookies, so a route handler does it.
+  if (!token) redirect("/api/auth/expired");
+  return { userId: s.userId, token };
 }
 
-/** For Server Actions / Route Handlers (which can write cookies). */
-export async function getFreshAccessToken(): Promise<string | null> {
+/** For Server Actions: same as requireUser, but returns null instead of redirecting. */
+export async function getUserToken(): Promise<{ userId: string; token: string } | null> {
   const s = await getSession();
   if (!isLoggedIn(s)) return null;
-  if (needsRefresh(s)) {
-    applyTokens(s, await refreshTokens(s.refreshToken!));
-    await s.save();
+  try {
+    return { userId: s.userId, token: await getAccessToken(s.userId) };
+  } catch (e) {
+    if (e instanceof NotConnectedError) return null;
+    throw e;
   }
-  return s.accessToken!;
-}
-
-/** Only allow redirects back into this app. */
-export function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 }

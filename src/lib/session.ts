@@ -3,18 +3,12 @@ import { cookies } from "next/headers";
 import { getIronSession, type SessionOptions } from "iron-session";
 import { env } from "./env";
 
-// For now the Hevy tokens live in an encrypted, http-only cookie.
-// Once webhooks arrive (stage 3) they move to the database, because the
-// server then needs them without the user's browser.
+// The cookie only says who you are. Hevy tokens live encrypted in the
+// database, because webhooks need them when your browser isn't around.
 export type SessionData = {
   oauthState?: string;
-  accessToken?: string;
-  refreshToken?: string;
-  /** Unix ms when the access token expires */
-  expiresAt?: number;
   userId?: string;
   username?: string;
-  profilePic?: string | null;
   /** Cached id of the exercise we log tennis with (see resolveTennisExercise). */
   tennisTemplateId?: string;
 };
@@ -28,7 +22,7 @@ function options(): SessionOptions {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 60, // 60 days
+      maxAge: 60 * 60 * 24 * 90, // 90 days
     },
   };
 }
@@ -40,11 +34,6 @@ export async function getSession() {
   return getIronSession<SessionData>(store, options());
 }
 
-export function isLoggedIn(s: SessionData): boolean {
-  return Boolean(s.accessToken && s.refreshToken);
-}
-
-/** True when the access token is gone or expires within a minute. */
-export function needsRefresh(s: SessionData): boolean {
-  return !s.expiresAt || s.expiresAt - Date.now() < 60_000;
+export function isLoggedIn<T extends SessionData>(s: T): s is T & { userId: string } {
+  return Boolean(s.userId);
 }

@@ -1,5 +1,6 @@
 import type { DayPlan, Tip } from "@/lib/advice";
-import { WEEKDAY_NAMES, weekdayOf, type LoadSummary } from "@/lib/load";
+import { addDays, WEEKDAY_NAMES, weekdayOf, type LoadSummary } from "@/lib/load";
+import { addMatchAction, removeMatchAction } from "./actions";
 
 const ZONE: Record<LoadSummary["zone"], { label: string; className: string }> = {
   low: { label: "Lighter than usual", className: "bg-sky-500/15 text-sky-600" },
@@ -25,11 +26,15 @@ export function WeekSection({
   plan,
   tips,
   tennisWeekdays,
+  matches,
+  today,
 }: {
   summary: LoadSummary;
   plan: DayPlan[];
   tips: Tip[];
   tennisWeekdays: number[];
+  matches: { day: string; note: string | null }[];
+  today: string;
 }) {
   const max = Math.max(1, ...s.days.map((d) => d.tennis + d.gym + d.other));
   const zone = ZONE[s.zone];
@@ -119,8 +124,51 @@ export function WeekSection({
           Outlined = best gym days.
         </p>
       </div>
+
+      {/* Match calendar */}
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">Upcoming matches</h3>
+        {matches.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {matches.map((m) => (
+              <li key={m.day} className="flex items-center justify-between gap-2">
+                <span>
+                  🏆 {WEEKDAY_NAMES[weekdayOf(m.day)]} {formatDay(m.day)}
+                  {m.note && <span className="text-neutral-500"> · {m.note}</span>}
+                </span>
+                <form action={removeMatchAction.bind(null, m.day)}>
+                  <button className="text-xs text-neutral-500 underline">Remove</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form action={addMatchAction} className="flex flex-wrap items-center gap-2 text-sm">
+          <input
+            type="date"
+            name="day"
+            required
+            min={today}
+            max={addDays(today, 365)}
+            className="rounded-lg border border-neutral-500/30 bg-transparent px-2 py-1"
+          />
+          <input
+            name="note"
+            placeholder="vs Sam, league…"
+            maxLength={100}
+            className="min-w-0 flex-1 rounded-lg border border-neutral-500/30 bg-transparent px-2 py-1"
+          />
+          <button className="rounded-full border border-blue-600 px-3 py-1 text-blue-600">Add match</button>
+        </form>
+        <p className="text-xs text-neutral-500">Matches shape the plan: heavy legs stay 48 h away from them.</p>
+      </div>
     </section>
   );
+}
+
+function formatDay(day: string) {
+  const [, m, d] = day.split("-").map(Number);
+  return `${d} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]}`;
 }
 
 const SHORT: Record<DayPlan["kind"], string> = {

@@ -195,3 +195,7 @@ export function toHevyRpe(effort: number | null): number | null {
   if (effort == null || effort < 6) return null;
   return HEVY_RPE.reduce((best, v) => (Math.abs(v - effort) < Math.abs(best - effort) ? v : best));
 }
+
+export function getWorkout(token: string, workoutId: string) {
+  return hevyFetch<Workout>(token, `/v1/workouts/${encodeURIComponent(workoutId)}`);
+}

@@ -31,6 +31,7 @@ export function isConfigured(): boolean {
     process.env.HEVY_CLIENT_ID &&
       process.env.HEVY_CLIENT_SECRET &&
       process.env.HEVY_REDIRECT_URI &&
-      process.env.SESSION_SECRET,
+      process.env.SESSION_SECRET &&
+      process.env.DATABASE_URL,
   );
 }

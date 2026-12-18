@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { requireAccessToken } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { getAllExerciseTemplates, HevyError, type ExerciseTemplate } from "@/lib/hevy";
 import { findTennisTemplate, isRacketTemplate } from "@/lib/tennis";
 import { createTennisExercise } from "./actions";
@@ -18,7 +18,7 @@ export default function Explore(props: PageProps<"/explore">) {
 
 async function ExploreContent({ searchParams }: PageProps<"/explore">) {
   const { created, createError } = await searchParams;
-  const token = await requireAccessToken("/explore");
+  const { token } = await requireUser();
 
   let templates: ExerciseTemplate[] = [];
   let apiError: string | null = null;
