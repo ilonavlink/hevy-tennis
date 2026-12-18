@@ -161,3 +161,37 @@ export function createCustomExercise(
     body: JSON.stringify({ exercise }),
   });
 }
+
+export type NewWorkout = {
+  title: string;
+  description?: string | null;
+  start_time: string;
+  end_time: string;
+  is_private?: boolean;
+  exercises: {
+    exercise_template_id: string;
+    pinned_notes?: { content: string }[];
+    sets: {
+      type: "normal" | "warmup" | "failure" | "dropset";
+      duration_seconds?: number | null;
+      rpe?: number | null;
+    }[];
+  }[];
+};
+
+export async function createWorkout(token: string, workout: NewWorkout): Promise<Workout> {
+  const res = await hevyFetch<{ workout: Workout[] }>(token, "/v1/workouts", {
+    method: "POST",
+    body: JSON.stringify({ workout }),
+  });
+  return res.workout[0];
+}
+
+/** Hevy only accepts these set RPE values. */
+const HEVY_RPE = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+
+/** Map a 1–10 session effort to Hevy's set RPE, or null below 6. */
+export function toHevyRpe(effort: number | null): number | null {
+  if (effort == null || effort < 6) return null;
+  return HEVY_RPE.reduce((best, v) => (Math.abs(v - effort) < Math.abs(best - effort) ? v : best));
+}

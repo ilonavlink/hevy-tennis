@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireAccessToken } from "@/lib/auth";
 import { isConfigured } from "@/lib/env";
-import { getWorkouts, HevyError } from "@/lib/hevy";
+import { HevyError } from "@/lib/hevy";
+import { getRecentWorkouts, type TennisSession } from "@/lib/tennis";
+import { formatSets, SESSION_LABELS } from "@/lib/tennis-format";
 import { getSession, isLoggedIn } from "@/lib/session";
 
 const ERRORS: Record<string, string> = {
@@ -21,7 +23,7 @@ export default function Home(props: PageProps<"/">) {
 }
 
 async function HomeContent({ searchParams }: PageProps<"/">) {
-  const { error } = await searchParams;
+  const { error, logged } = await searchParams;
 
   if (!isConfigured()) {
     return (
@@ -55,17 +57,24 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
   }
 
   const token = await requireAccessToken("/");
-  let workouts: Awaited<ReturnType<typeof getWorkouts>>["workouts"] = [];
+  let recent: Awaited<ReturnType<typeof getRecentWorkouts>> = { workouts: [], tennis: [] };
   let apiError: string | null = null;
   try {
-    workouts = (await getWorkouts(token, 1, 5)).workouts;
+    recent = await getRecentWorkouts(token);
   } catch (e) {
     apiError = e instanceof HevyError ? `${e.message}: ${e.body}` : String(e);
   }
+  const tennisIds = new Set(recent.tennis.map((t) => t.workoutId));
+  const other = recent.workouts.filter((w) => !tennisIds.has(w.id)).slice(0, 5);
 
   return (
     <Shell>
       {errorText && <ErrorBox text={errorText} />}
+      {typeof logged === "string" && (
+        <p className="rounded-lg border border-green-500/40 bg-green-500/10 p-3 text-sm">
+          ✔ {logged} saved to Hevy. It&apos;s in your Hevy history now.
+        </p>
+      )}
       <div className="flex items-center justify-between">
         <p>
           Connected as <strong>{session.username ?? "Hevy user"}</strong>
@@ -75,28 +84,94 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
         </form>
       </div>
 
+      <Link
+        href="/log"
+        className="block rounded-full bg-blue-600 py-3 text-center font-medium text-white hover:bg-blue-500"
+      >
+        + Log tennis
+      </Link>
+
+      {apiError && <ErrorBox text={apiError} />}
+
       <section className="space-y-2">
-        <h2 className="font-semibold">Latest workouts</h2>
-        {apiError && <ErrorBox text={apiError} />}
-        {!apiError && workouts.length === 0 && <p className="text-neutral-500">No workouts yet.</p>}
+        <h2 className="font-semibold">Recent tennis</h2>
+        {!apiError && recent.tennis.length === 0 && (
+          <p className="text-neutral-500">No tennis in your last {recent.workouts.length} workouts.</p>
+        )}
         <ul className="divide-y divide-neutral-500/20 rounded-lg border border-neutral-500/20">
-          {workouts.map((w) => (
-            <li key={w.id} className="p-3">
-              <div className="font-medium">{w.title}</div>
-              <div className="text-sm text-neutral-500">
-                {new Date(w.start_time).toLocaleDateString("en-GB", { dateStyle: "medium" })} ·{" "}
-                {Math.round((+new Date(w.end_time) - +new Date(w.start_time)) / 60000)} min ·{" "}
-                {w.exercises.map((x) => x.title).join(", ")}
-              </div>
-            </li>
+          {recent.tennis.map((t) => (
+            <TennisRow key={t.workoutId} s={t} />
           ))}
         </ul>
       </section>
 
-      <Link href="/explore" className="text-sm text-blue-600 underline">
+      {other.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Other workouts</h2>
+          <ul className="divide-y divide-neutral-500/20 rounded-lg border border-neutral-500/20 text-sm">
+            {other.map((w) => (
+              <li key={w.id} className="p-3">
+                <div className="font-medium">{w.title}</div>
+                <div className="text-neutral-500">
+                  {formatDate(w.start_time)} ·{" "}
+                  {Math.round((+new Date(w.end_time) - +new Date(w.start_time)) / 60000)} min ·{" "}
+                  {w.exercises.map((x) => x.title).join(", ")}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Link href="/explore" className="text-sm text-neutral-500 underline">
         Developer: explore exercise templates →
       </Link>
     </Shell>
+  );
+}
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
+function TennisRow({ s }: { s: TennisSession }) {
+  const facts = [
+    `${s.durationMin} min`,
+    s.effort != null ? `effort ${s.effort}/10` : null,
+    s.sets.length ? formatSets(s.sets) : null,
+    s.aces != null ? `${s.aces} aces` : null,
+    s.doubleFaults != null ? `${s.doubleFaults} DF` : null,
+  ].filter(Boolean);
+  return (
+    <li className="space-y-1 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{s.title}</span>
+        <span className="shrink-0 text-xs text-neutral-500">{formatDate(s.start)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span
+          className={`rounded-full px-2 py-0.5 text-xs ${
+            s.type ? "bg-blue-600/15 text-blue-600" : "bg-neutral-500/15 text-neutral-500"
+          }`}
+        >
+          {s.type ? SESSION_LABELS[s.type] : "Type not set"}
+        </span>
+        {s.result && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs ${
+              s.result === "won" ? "bg-green-600/15 text-green-600" : "bg-red-600/15 text-red-600"
+            }`}
+          >
+            {s.result === "won" ? "Won" : "Lost"}
+          </span>
+        )}
+        <span className="text-neutral-500">{facts.join(" · ")}</span>
+      </div>
+      {s.notes && <p className="line-clamp-2 text-sm text-neutral-500">{s.notes}</p>}
+      <div className="text-xs text-neutral-400">
+        {s.source === "app" ? "Logged with Court & Gym" : "Logged in Hevy"}
+      </div>
+    </li>
   );
 }
 

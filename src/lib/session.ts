@@ -15,6 +15,8 @@ export type SessionData = {
   userId?: string;
   username?: string;
   profilePic?: string | null;
+  /** Cached id of the exercise we log tennis with (see resolveTennisExercise). */
+  tennisTemplateId?: string;
 };
 
 function options(): SessionOptions {
