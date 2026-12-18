@@ -3,7 +3,11 @@ import { Suspense } from "react";
 import { requireAccessToken } from "@/lib/auth";
 import { isConfigured } from "@/lib/env";
 import { HevyError } from "@/lib/hevy";
-import { getRecentWorkouts, type TennisSession } from "@/lib/tennis";
+import { loadActivities, userTimeZone } from "@/lib/activities";
+import { planWeek, tips } from "@/lib/advice";
+import { dayKey, summarize, usualTennisWeekdays } from "@/lib/load";
+import { tennisSessionFrom, type TennisSession } from "@/lib/tennis";
+import { WeekSection } from "./week";
 import { formatSets, SESSION_LABELS } from "@/lib/tennis-format";
 import { getSession, isLoggedIn } from "@/lib/session";
 
@@ -57,15 +61,28 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
   }
 
   const token = await requireAccessToken("/");
-  let recent: Awaited<ReturnType<typeof getRecentWorkouts>> = { workouts: [], tennis: [] };
+  const tz = await userTimeZone();
+  let data: Awaited<ReturnType<typeof loadActivities>> = { workouts: [], activities: [] };
   let apiError: string | null = null;
   try {
-    recent = await getRecentWorkouts(token);
+    data = await loadActivities(token, tz);
   } catch (e) {
     apiError = e instanceof HevyError ? `${e.message}: ${e.body}` : String(e);
   }
-  const tennisIds = new Set(recent.tennis.map((t) => t.workoutId));
-  const other = recent.workouts.filter((w) => !tennisIds.has(w.id)).slice(0, 5);
+  const tennis = data.workouts
+    .map(tennisSessionFrom)
+    .filter((t): t is TennisSession => t !== null)
+    .slice(0, 10);
+  const tennisIds = new Set(data.activities.filter((a) => a.kind === "tennis").map((a) => a.id));
+  const other = data.workouts.filter((w) => !tennisIds.has(w.id)).slice(0, 5);
+
+  const today = dayKey(new Date(), tz);
+  const summary = summarize(data.activities, today);
+  const tennisWeekdays = usualTennisWeekdays(data.activities, today);
+  const matches: string[] = []; // match calendar arrives with the database
+  const plan = planWeek({ today, matches, tennisWeekdays });
+  const advice = tips(summary, plan, matches);
+  const fmt = (iso: string) => formatDate(iso, tz);
 
   return (
     <Shell>
@@ -92,15 +109,16 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
       </Link>
 
       {apiError && <ErrorBox text={apiError} />}
+      {!apiError && <WeekSection summary={summary} plan={plan} tips={advice} tennisWeekdays={tennisWeekdays} />}
 
       <section className="space-y-2">
         <h2 className="font-semibold">Recent tennis</h2>
-        {!apiError && recent.tennis.length === 0 && (
-          <p className="text-neutral-500">No tennis in your last {recent.workouts.length} workouts.</p>
+        {!apiError && tennis.length === 0 && (
+          <p className="text-neutral-500">No tennis in the last 8 weeks.</p>
         )}
         <ul className="divide-y divide-neutral-500/20 rounded-lg border border-neutral-500/20">
-          {recent.tennis.map((t) => (
-            <TennisRow key={t.workoutId} s={t} />
+          {tennis.map((t) => (
+            <TennisRow key={t.workoutId} s={t} fmt={fmt} />
           ))}
         </ul>
       </section>
@@ -113,7 +131,7 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
               <li key={w.id} className="p-3">
                 <div className="font-medium">{w.title}</div>
                 <div className="text-neutral-500">
-                  {formatDate(w.start_time)} ·{" "}
+                  {fmt(w.start_time)} ·{" "}
                   {Math.round((+new Date(w.end_time) - +new Date(w.start_time)) / 60000)} min ·{" "}
                   {w.exercises.map((x) => x.title).join(", ")}
                 </div>
@@ -130,11 +148,11 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
   );
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+function formatDate(iso: string, timeZone: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone });
 }
 
-function TennisRow({ s }: { s: TennisSession }) {
+function TennisRow({ s, fmt }: { s: TennisSession; fmt: (iso: string) => string }) {
   const facts = [
     `${s.durationMin} min`,
     s.effort != null ? `effort ${s.effort}/10` : null,
@@ -146,7 +164,7 @@ function TennisRow({ s }: { s: TennisSession }) {
     <li className="space-y-1 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{s.title}</span>
-        <span className="shrink-0 text-xs text-neutral-500">{formatDate(s.start)}</span>
+        <span className="shrink-0 text-xs text-neutral-500">{fmt(s.start)}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span
