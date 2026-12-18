@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { getIronSession, type SessionOptions } from "iron-session";
 import { env } from "./env";
@@ -31,7 +32,10 @@ function options(): SessionOptions {
 }
 
 export async function getSession() {
-  return getIronSession<SessionData>(await cookies(), options());
+  const store = await cookies();
+  // iron-session reads the clock to check cookie expiry: mark it as request-time IO.
+  await io();
+  return getIronSession<SessionData>(store, options());
 }
 
 export function isLoggedIn(s: SessionData): boolean {
