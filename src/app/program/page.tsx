@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { getAllExerciseTemplates, getAllRoutines, getIsPro, getLatestWorkouts, HevyError } from "@/lib/hevy";
-import { daysSinceWeights, describeSaved, FOLDER_TITLE, pickExercises, readHistory, ROUTINES } from "@/lib/program";
+import { daysSinceWeights, describeSaved, FOLDER_TITLE, pickExercises, readHistory, ROUTINES, toLight } from "@/lib/program";
 import { getSavedRoutines } from "@/lib/routines";
 import { createRoutinesAction } from "./actions";
 import { CreateButton } from "./create-button";
@@ -102,7 +102,7 @@ async function Program({ searchParams }: PageProps<"/program">) {
           <p className="text-sm text-neutral-500">{def.about}</p>
           <ul className="divide-y divide-neutral-500/20 text-sm">
             {saved
-              ? saved.snapshot.exercises.map((x) => (
+              ? (saved.mode === "light" ? toLight(saved.snapshot) : saved.snapshot.exercises).map((x) => (
                   <li key={x.exercise_template_id} className="flex items-start justify-between gap-3 py-2">
                     <span>{titles.get(x.exercise_template_id) ?? "Exercise"}</span>
                     <span className="shrink-0 text-neutral-500">{describeSaved(x)}</span>
@@ -110,6 +110,9 @@ async function Program({ searchParams }: PageProps<"/program">) {
                 ))
               : picks.map((p) => <PickRow key={p.slot.name} pick={p} />)}
           </ul>
+          {saved?.mode === "light" && !saved.paused && (
+            <p className="text-xs text-neutral-500">Jumps and split squats are out for now. They come back after the match.</p>
+          )}
           {!inHevy && !createBoth && canCreate && (
             <form action={createRoutinesAction}>
               <input type="hidden" name="kind" value={def.kind} />
