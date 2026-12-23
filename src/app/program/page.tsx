@@ -7,6 +7,8 @@ import { getSavedRoutines } from "@/lib/routines";
 import { createRoutinesAction } from "./actions";
 import { CreateButton } from "./create-button";
 
+const FREE_ROUTINES = 4;
+
 const STATUS: Record<string, { ok: boolean; text: string }> = {
   created: { ok: true, text: `Created in Hevy. Open Workout → Routines → ${FOLDER_TITLE}.` },
   existed: { ok: true, text: "Your routines are already in Hevy, nothing was changed." },
@@ -49,6 +51,8 @@ async function Program({ searchParams }: PageProps<"/program">) {
     return { def, picks: pickExercises(def, templates), inHevy, saved: inHevy ? mine : undefined };
   });
   const missing = programs.filter((p) => !p.inHevy).length;
+  // We can't see whether someone has Hevy Pro, so this is advice, not a block.
+  const freeSlots = Math.max(0, FREE_ROUTINES - routines.length);
 
   return (
     <>
@@ -92,9 +96,14 @@ async function Program({ searchParams }: PageProps<"/program">) {
 
       {missing > 0 && (
         <form action={createRoutinesAction} className="space-y-2">
-          <CreateButton label={missing === ROUTINES.length ? "Create both in my Hevy" : "Create the missing one in my Hevy"} />
+          <CreateButton label={missing === ROUTINES.length ? freeSlots === 1 ? "Create in my Hevy" : "Create both in my Hevy" : "Create the missing one in my Hevy"} />
           <p className="text-center text-xs text-neutral-500">
-            You have {routines.length} routine{routines.length === 1 ? "" : "s"} now. Hevy&apos;s free plan allows 4.
+            You have {routines.length} routine{routines.length === 1 ? "" : "s"} now, and Hevy&apos;s free plan allows{" "}
+            {FREE_ROUTINES}.
+            {freeSlots === 0 && " Without Hevy Pro you'd need to remove one first."}
+            {freeSlots === 1 &&
+              missing === 2 &&
+              " Without Hevy Pro only Full gym will be created. It gets lighter before matches by itself, so it works on its own."}
           </p>
         </form>
       )}

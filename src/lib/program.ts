@@ -27,6 +27,8 @@ type Slot = {
   per?: "leg" | "arm" | "side";
   rest: number;
   note?: string;
+  /** For substitutes done with both arms: no "per arm", and other wording. */
+  twoArmed?: { match: RegExp; why: string; note: string };
 };
 
 export type RoutineDef = { kind: RoutineKind; title: string; about: string; slots: Slot[] };
@@ -34,6 +36,12 @@ export type RoutineDef = { kind: RoutineKind; title: string; about: string; slot
 const ROW: RegExp[] = [/^dumbbell row$/i, /row.*\(dumbbell\)/i, /seated.*row/i];
 const FACE_PULL: RegExp[] = [/^face pull/i, /rear delt/i];
 const ROTATION: RegExp[] = [/external rotation/i, /rotator cuff/i, /band pull.?apart/i, /rear delt.*(cable|dumbbell)/i];
+// Pull-aparts train the back of the shoulder with both arms at once.
+const PULL_APART = {
+  match: /pull.?apart|rear delt/i,
+  why: "Back of the shoulder, next to the rotator cuff",
+  note: "Light band, arms straight, slow on the way back.",
+};
 const SIDE_PLANK: RegExp[] = [/^side plank$/i, /side plank/i, /^plank$/i];
 
 export const ROUTINES: RoutineDef[] = [
@@ -43,11 +51,11 @@ export const ROUTINES: RoutineDef[] = [
     about: "About 50 minutes, for days without a match in the next 48 hours.",
     slots: [
       { name: "Box jump", why: "Explosive first step", role: "jump", match: [/^box jump/i, /^jump squat/i, /broad jump/i], sets: 3, reps: 4, rest: 90, note: "Step down, don't jump down. Every rep fast." },
-      { name: "Split squat", why: "Strength for lunging to the ball", role: "squat", match: [/^bulgarian split squat$/i, /bulgarian split squat/i, /split squat/i, /^(reverse )?lunge/i], sets: 3, reps: 8, per: "leg", rest: 90 },
+      { name: "Split squat", why: "Strength for lunging to the ball", role: "squat", match: [/^bulgarian split squat( \(dumbbell\))?$/i, /split squat.*dumbbell/i, /lunge \(dumbbell\)/i, /split squat/i, /lunge/i], sets: 3, reps: 8, per: "leg", rest: 90 },
       { name: "Single-leg deadlift", why: "Hamstrings and balance", role: "hinge", match: [/single leg romanian deadlift \(dumbbell\)/i, /single leg romanian deadlift/i, /romanian deadlift \(dumbbell\)/i], sets: 3, reps: 8, per: "leg", rest: 90 },
       { name: "Row", why: "Back strength to slow the arm after a serve", role: "other", match: ROW, sets: 3, reps: 10, per: "arm", rest: 60 },
       { name: "Face pull", why: "Back of the shoulder, posture", role: "other", match: FACE_PULL, sets: 3, reps: 15, rest: 60 },
-      { name: "Shoulder external rotation", why: "Rotator cuff", role: "other", match: ROTATION, sets: 2, reps: 15, per: "arm", rest: 45, note: "Light and slow, elbow at your side." },
+      { name: "Shoulder external rotation", why: "Rotator cuff", role: "other", match: ROTATION, sets: 2, reps: 15, per: "arm", rest: 45, note: "Light and slow, elbow at your side.", twoArmed: PULL_APART },
       { name: "Trunk rotation", why: "Rotation for groundstrokes", role: "other", match: [/cable twist/i, /wood ?chop/i, /pallof/i, /torso rotation/i, /russian twist/i], sets: 3, reps: 10, per: "side", rest: 45 },
       { name: "Side plank", why: "A stable trunk", role: "other", match: SIDE_PLANK, sets: 2, reps: 10, seconds: 30, per: "side", rest: 30 },
     ],
@@ -60,7 +68,7 @@ export const ROUTINES: RoutineDef[] = [
       { name: "Goblet squat", why: "Keeps the legs moving", role: "squat", match: [/^goblet squat/i, /squat \(dumbbell\)/i, /squat \(bodyweight\)/i], sets: 2, reps: 8, rest: 60, note: "Light: stop well before it gets hard." },
       { name: "Row", why: "Back strength", role: "other", match: ROW, sets: 2, reps: 10, per: "arm", rest: 60 },
       { name: "Face pull", why: "Back of the shoulder", role: "other", match: FACE_PULL, sets: 2, reps: 15, rest: 45 },
-      { name: "Shoulder external rotation", why: "Rotator cuff", role: "other", match: ROTATION, sets: 2, reps: 15, per: "arm", rest: 45, note: "Light and slow, elbow at your side." },
+      { name: "Shoulder external rotation", why: "Rotator cuff", role: "other", match: ROTATION, sets: 2, reps: 15, per: "arm", rest: 45, note: "Light and slow, elbow at your side.", twoArmed: PULL_APART },
       { name: "Dead bug", why: "Trunk control", role: "other", match: [/^dead ?bug/i, /bird ?dog/i, /hollow/i], sets: 2, reps: 10, seconds: 30, rest: 30 },
       { name: "Side plank", why: "A stable trunk", role: "other", match: SIDE_PLANK, sets: 2, reps: 10, seconds: 30, per: "side", rest: 30 },
     ],
@@ -102,7 +110,9 @@ export function pickExercises(def: RoutineDef, catalogue: CatalogueItem[]): Pick
       const exercise = builtIn.find((t) => re.test(t.title) && !used.has(t.id));
       if (exercise) {
         used.add(exercise.id);
-        return { slot, exercise, substitute: i > 0 };
+        const two = slot.twoArmed?.match.test(exercise.title) ? slot.twoArmed : null;
+        const adjusted = two ? { ...slot, why: two.why, note: two.note, per: undefined } : slot;
+        return { slot: adjusted, exercise, substitute: i > 0 };
       }
     }
     return { slot, exercise: null, substitute: false };

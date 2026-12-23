@@ -19,6 +19,14 @@ test("every slot finds an exercise, substitutes are marked", () => {
   assert.equal(byName.get("Trunk rotation")!.substitute, true);
 });
 
+test("prefers dumbbells for lunging work, and pull-aparts are not per arm", () => {
+  const barbell = { id: "b", title: "Bulgarian Split Squat (Barbell)", type: "weight_reps", is_custom: false };
+  const lunge = { id: "l", title: "Reverse Lunge (Dumbbell)", type: "weight_reps", is_custom: false };
+  assert.equal(pickExercises(full, [barbell, lunge])[1].exercise!.id, "l");
+  assert.equal(pickExercises(full, [barbell])[1].exercise!.id, "b");
+  assert.equal(describeSets(pickExercises(full, catalogue)[5]), "2 × 15");
+});
+
 test("custom exercises are ignored and missing ones are skipped", () => {
   const picks = pickExercises(short, [{ id: "c", title: "Goblet Squat", type: "weight_reps", is_custom: true }]);
   assert.ok(picks.every((p) => p.exercise === null));
