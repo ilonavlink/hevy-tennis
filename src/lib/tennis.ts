@@ -102,12 +102,10 @@ export function tennisSessionFrom(w: Workout, typeOverride?: SessionType): Tenni
   ]
     .filter(Boolean)
     .join("\n");
-  const details = parseDetails(text);
+  const details = parseDetails(text, typeOverride);
   // Our own description is authoritative; keep the title out of the notes.
   if (own) details.notes = parseDetails(w.description ?? "").notes;
   else details.notes = details.notes.replace(w.title, "").trim();
-
-  if (typeOverride) details.type = typeOverride;
 
   // Fall back to the set RPE Hevy stores (6–10) when the text has no effort.
   if (details.effort == null) {

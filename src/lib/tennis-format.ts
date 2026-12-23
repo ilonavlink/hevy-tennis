@@ -156,9 +156,10 @@ function stripOwnLines(text: string): string {
  * Reads tennis details from free text: the workout title, description and the
  * tennis exercise's notes, joined together.
  */
-export function parseDetails(text: string): TennisDetails {
+/** `knownType` is the type the user picked; it wins over keywords in the text. */
+export function parseDetails(text: string, knownType?: SessionType): TennisDetails {
   const sets = parseSets(text);
-  const type = detectType(text);
+  const type = knownType ?? detectType(text);
   return {
     type,
     sets,

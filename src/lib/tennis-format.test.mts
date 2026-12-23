@@ -99,3 +99,11 @@ test("clock times with a colon are not sets", () => {
   assert.deepEqual(parseSets("Court 7:05 to 8:30"), []);
   assert.deepEqual(parseSets("Started 18:30"), []);
 });
+
+test("a type picked by the user unlocks the result in the notes", () => {
+  const text = "Tennis 🎾 5-3\nLost, but still enjoyed";
+  assert.equal(parseDetails(text).result, null);
+  assert.equal(parseDetails(text, "match").type, "match");
+  assert.equal(parseDetails(text, "match").result, "lost");
+  assert.equal(parseDetails("Match, won", "practice").result, null);
+});

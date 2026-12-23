@@ -202,6 +202,15 @@ function TennisRow({ s, fmt }: { s: TennisSession; fmt: (iso: string) => string 
       </div>
       {s.notes && <p className="line-clamp-2 text-sm text-neutral-500">{s.notes}</p>}
       {!s.type && <SetTypeButtons workoutId={s.workoutId} />}
+      {s.type && s.source === "hevy" && (
+        // The key closes the panel once a new type is saved.
+        <details key={s.type} className="text-xs text-neutral-500">
+          <summary className="cursor-pointer">Change type</summary>
+          <div className="pt-1">
+            <SetTypeButtons workoutId={s.workoutId} />
+          </div>
+        </details>
+      )}
       <div className="text-xs text-neutral-400">
         {s.source === "app" ? "Logged with Court & Gym" : "Logged in Hevy"}
       </div>
