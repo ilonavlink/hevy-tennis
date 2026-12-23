@@ -5,6 +5,7 @@ import {
   createRoutineFolder,
   getAllExerciseTemplates,
   getAllRoutines,
+  getLatestWorkouts,
   getRoutine,
   getRoutineFolders,
   HevyError,
@@ -18,6 +19,7 @@ import {
   modeFor,
   pickExercises,
   planChange,
+  readHistory,
   ROUTINES,
   toLight,
   type Mode,
@@ -48,13 +50,15 @@ export type CreateResult = { created: RoutineKind[]; existed: RoutineKind[]; lim
 
 /** Creates the routines that aren't there yet. Never deletes or replaces any. */
 export async function createRoutines(userId: string, token: string, kinds: RoutineKind[]): Promise<CreateResult> {
-  const [templates, routines, folders, saved, mode] = await Promise.all([
+  const [templates, routines, folders, saved, mode, workouts] = await Promise.all([
     getAllExerciseTemplates(token),
     getAllRoutines(token),
     getRoutineFolders(token),
     getSavedRoutines(userId),
     modeToday(userId),
+    getLatestWorkouts(token),
   ]);
+  const history = readHistory(workouts);
   const result: CreateResult = { created: [], existed: [], limitReached: false };
   let folderId = folders.find((f) => f.title === FOLDER_TITLE)?.id ?? null;
 
@@ -64,7 +68,7 @@ export async function createRoutines(userId: string, token: string, kinds: Routi
       result.existed.push(def.kind);
       continue;
     }
-    const snapshot = buildSnapshot(pickExercises(def, templates));
+    const snapshot = buildSnapshot(pickExercises(def, templates, history));
     if (!snapshot.exercises.length) continue;
     const startMode: Mode = def.kind === "full" ? mode : "normal";
     try {
@@ -72,7 +76,7 @@ export async function createRoutines(userId: string, token: string, kinds: Routi
       const routine = await createRoutine(token, {
         title: def.title,
         folder_id: folderId,
-        notes: `${def.about} Pick weights that leave 2–3 reps in the tank. Made with Court & Gym.`,
+        notes: `${def.about} Leave 2–3 reps in the tank. Made with Court & Gym.`,
         exercises: startMode === "light" ? toLight(snapshot) : snapshot.exercises,
       });
       await sql()`

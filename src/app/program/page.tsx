@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { getAllExerciseTemplates, getAllRoutines, getIsPro, HevyError } from "@/lib/hevy";
-import { describeSets, FOLDER_TITLE, pickExercises, ROUTINES } from "@/lib/program";
+import { getAllExerciseTemplates, getAllRoutines, getIsPro, getLatestWorkouts, HevyError } from "@/lib/hevy";
+import { daysSinceWeights, describeSaved, FOLDER_TITLE, pickExercises, readHistory, ROUTINES } from "@/lib/program";
 import { getSavedRoutines } from "@/lib/routines";
 import { createRoutinesAction } from "./actions";
 import { CreateButton } from "./create-button";
+import { PickRow } from "./pick-row";
 import { FREE_ROUTINES, PlanSpots } from "./spots";
 import { WhyThisWay } from "./why";
 
@@ -45,18 +46,23 @@ async function Program({ searchParams }: PageProps<"/program">) {
       getAllRoutines(token),
       getSavedRoutines(userId),
       getIsPro(token),
+      getLatestWorkouts(token),
     ]);
   } catch (e) {
     if (!(e instanceof HevyError)) throw e;
     return <Note ok={false} text={`Couldn't load your exercises from Hevy (${e.status}). Please try again.`} />;
   }
-  const [templates, routines, saved, isPro] = loaded;
+  const [templates, routines, saved, isPro, workouts] = loaded;
+  const history = readHistory(workouts);
+  const titles = new Map(templates.map((t) => [t.id, t.title]));
+  const away = daysSinceWeights(workouts);
 
   const programs = ROUTINES.map((def) => {
     const mine = saved.find((s) => s.kind === def.kind);
     const inHevy = routines.some((r) => r.id === mine?.routine_id || r.title === def.title);
-    return { def, picks: pickExercises(def, templates), inHevy, saved: inHevy ? mine : undefined };
+    return { def, picks: pickExercises(def, templates, history), inHevy, saved: inHevy ? mine : undefined };
   });
+  const knownCount = new Set(programs.flatMap((p) => p.picks).filter((p) => p.workouts > 0).map((p) => p.exercise!.id)).size;
   const missing = programs.filter((p) => !p.inHevy).length;
   const room = isPro ? Infinity : FREE_ROUTINES - routines.length;
   // Without knowing the plan, let people try: Hevy refuses safely if it is full.
@@ -67,11 +73,20 @@ async function Program({ searchParams }: PageProps<"/program">) {
     <>
       {message && <Note {...message} />}
       <p className="text-sm text-neutral-500">
-        Two routines for your Hevy, in a folder called {FOLDER_TITLE}. Weights are up to you. When a match is within 48
+        Two routines for your Hevy, in a folder called {FOLDER_TITLE}. Tennis decides the
+        movements, and your Hevy history decides the exercises: if you already do one that fits, we use it. When a match is within 48
         hours, the full routine drops the jumps and split squats, and gets them back afterwards. If you add, remove or
         reorder exercises in Hevy, it&apos;s yours and stays as you left it.
       </p>
 
+      {missing > 0 && (
+        <p className="rounded-lg border border-neutral-500/20 p-3 text-sm">
+          {knownCount > 0
+            ? `From your last ${workouts.length} workouts: ${knownCount} exercise${knownCount === 1 ? "" : "s"} you already do. `
+            : "We found no matching gym exercises in your recent workouts, so these are our tennis defaults. "}
+          {away != null && away >= 14 && `Your last session with weights was ${away} days ago, so start lighter than last time.`}
+        </p>
+      )}
       {missing > 0 && <PlanSpots isPro={isPro} routines={routines} missing={missing} />}
 
       {programs.map(({ def, picks, inHevy, saved }) => (
@@ -86,21 +101,14 @@ async function Program({ searchParams }: PageProps<"/program">) {
           </div>
           <p className="text-sm text-neutral-500">{def.about}</p>
           <ul className="divide-y divide-neutral-500/20 text-sm">
-            {picks.map((p) => (
-              <li key={p.slot.name} className="flex items-start justify-between gap-3 py-2">
-                <div>
-                  <div className={p.exercise ? "" : "text-neutral-500 line-through"}>{p.exercise?.title ?? p.slot.name}</div>
-                  <div className="text-xs text-neutral-500">
-                    {!p.exercise
-                      ? "Not in Hevy's list, will be skipped"
-                      : p.substitute
-                        ? `${p.slot.why} · closest match for ${p.slot.name.toLowerCase()}`
-                        : p.slot.why}
-                  </div>
-                </div>
-                {p.exercise && <span className="shrink-0 text-neutral-500">{describeSets(p)}</span>}
-              </li>
-            ))}
+            {saved
+              ? saved.snapshot.exercises.map((x) => (
+                  <li key={x.exercise_template_id} className="flex items-start justify-between gap-3 py-2">
+                    <span>{titles.get(x.exercise_template_id) ?? "Exercise"}</span>
+                    <span className="shrink-0 text-neutral-500">{describeSaved(x)}</span>
+                  </li>
+                ))
+              : picks.map((p) => <PickRow key={p.slot.name} pick={p} />)}
           </ul>
           {!inHevy && !createBoth && canCreate && (
             <form action={createRoutinesAction}>

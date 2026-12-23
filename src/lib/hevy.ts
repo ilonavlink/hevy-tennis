@@ -134,6 +134,14 @@ export function getWorkouts(token: string, page = 1, pageSize = 10) {
   );
 }
 
+/** The latest workouts, up to 10 pages of 10. */
+export async function getLatestWorkouts(token: string, pages = 10): Promise<Workout[]> {
+  const first = await getWorkouts(token, 1);
+  const count = Math.min(pages, first.page_count);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, count - 1) }, (_, i) => getWorkouts(token, i + 2)));
+  return [first, ...rest].flatMap((r) => r.workouts);
+}
+
 /** All exercise templates on the account (built-in + custom), 100 per page. */
 export async function getAllExerciseTemplates(token: string): Promise<ExerciseTemplate[]> {
   const all: ExerciseTemplate[] = [];
