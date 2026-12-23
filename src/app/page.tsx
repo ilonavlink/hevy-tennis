@@ -29,7 +29,7 @@ export default function Home(props: PageProps<"/">) {
 }
 
 async function HomeContent({ searchParams }: PageProps<"/">) {
-  const { error, logged } = await searchParams;
+  const { error, logged, photosFailed } = await searchParams;
 
   if (!isConfigured()) {
     return (
@@ -99,6 +99,9 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
         <p className="rounded-lg border border-green-500/40 bg-green-500/10 p-3 text-sm">
           ✔ {logged} saved to Hevy. It&apos;s in your Hevy history now.
         </p>
+      )}
+      {typeof photosFailed === "string" && (
+        <ErrorBox text="Some photos didn't upload. The session itself is saved: you can add them to the workout in Hevy." />
       )}
       <div className="flex items-center justify-between">
         <p>
@@ -201,6 +204,20 @@ function TennisRow({ s, fmt }: { s: TennisSession; fmt: (iso: string) => string 
         <span className="text-neutral-500">{facts.join(" · ")}</span>
       </div>
       {s.notes && <p className="line-clamp-2 text-sm text-neutral-500">{s.notes}</p>}
+      {s.photos.length > 0 && (
+        <div className="flex gap-2">
+          {s.photos.map((url, i) => (
+            // eslint-disable-next-line @next/next/no-img-element -- already resized by Hevy
+            <img
+              key={url}
+              src={url}
+              alt={`${s.title}, photo ${i + 1}`}
+              loading="lazy"
+              className="h-20 w-20 rounded-lg object-cover"
+            />
+          ))}
+        </div>
+      )}
       {!s.type && <SetTypeButtons workoutId={s.workoutId} />}
       {s.type && s.source === "hevy" && (
         // The key closes the panel once a new type is saved.

@@ -7,6 +7,7 @@ import {
   isValidSet,
   parseDetails,
   parseSets,
+  setWinner,
   type TennisDetails,
 } from "./tennis-format.ts";
 
@@ -106,4 +107,20 @@ test("a type picked by the user unlocks the result in the notes", () => {
   assert.equal(parseDetails(text, "match").type, "match");
   assert.equal(parseDetails(text, "match").result, "lost");
   assert.equal(parseDetails("Match, won", "practice").result, null);
+});
+
+test("an unfinished set survives the round trip through our score line", () => {
+  const sets = [{ me: 5, them: 3 }];
+  const text = formatDescription({
+    type: "match", sets, result: setWinner(sets), aces: null, doubleFaults: null, effort: 6, notes: "",
+  });
+  assert.match(text, /Score: 5-3 · Won/);
+  assert.deepEqual(parseDetails(text).sets, sets);
+  assert.equal(parseDetails(text).result, "won");
+  assert.deepEqual(parseSets("Played 5-3 hours"), []); // still strict in free text
+});
+
+test("level sets have no winner", () => {
+  assert.equal(setWinner([{ me: 6, them: 4 }, { me: 3, them: 6 }]), null);
+  assert.equal(setWinner([{ me: 4, them: 4 }]), null);
 });

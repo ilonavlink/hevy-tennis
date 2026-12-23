@@ -65,7 +65,7 @@ export async function hevyFetch<T>(
     headers: {
       ...init.headers,
       Authorization: `Bearer ${accessToken}`,
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
     },
     cache: "no-store",
   });
@@ -114,6 +114,7 @@ export type Workout = {
   description: string | null;
   start_time: string;
   end_time: string;
+  media?: { type: "image" | "video"; url: string }[];
   exercises: {
     index: number;
     title: string;
@@ -185,6 +186,15 @@ export async function createWorkout(token: string, workout: NewWorkout): Promise
     body: JSON.stringify({ workout }),
   });
   return res.workout[0];
+}
+
+/** Adds one image after the workout's existing media (3 per workout at most). */
+export function uploadWorkoutImage(token: string, workoutId: string, image: Blob) {
+  return hevyFetch<unknown>(token, `/v1/workouts/${encodeURIComponent(workoutId)}/images`, {
+    method: "POST",
+    headers: { "Content-Type": image.type },
+    body: image,
+  });
 }
 
 /** Hevy only accepts these set RPE values. */

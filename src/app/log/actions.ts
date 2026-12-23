@@ -2,12 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { getUserToken } from "@/lib/auth";
-import { createWorkout, HevyError, toHevyRpe, type Workout } from "@/lib/hevy";
+import { createWorkout, HevyError, toHevyRpe, uploadWorkoutImage, type Workout } from "@/lib/hevy";
+import { MAX_PHOTOS } from "@/lib/photos";
 import { getSession } from "@/lib/session";
 import { resolveTennisExercise } from "@/lib/tennis";
 import {
   formatDescription,
-  parseSets,
+  setWinner,
   SESSION_LABELS,
   SESSION_TYPES,
   type SessionType,
@@ -28,6 +29,25 @@ function optionalInt(v: FormDataEntryValue | null, max: number): number | null |
   if (!s) return null;
   const n = Number(s);
   return Number.isInteger(n) && n >= 0 && n <= max ? n : "bad";
+}
+
+/** Reads the sets the score boxes send as JSON; null if they don't make sense. */
+function readSets(v: FormDataEntryValue | null): TennisDetails["sets"] | null {
+  if (!v) return [];
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(v));
+  } catch {
+    return null;
+  }
+  const games = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 99;
+  if (!Array.isArray(raw) || raw.length > 5) return null;
+  const sets: TennisDetails["sets"] = [];
+  for (const s of raw) {
+    if (!games(s?.me) || !games(s?.them) || (s.tiebreak !== undefined && !games(s.tiebreak))) return null;
+    sets.push({ me: s.me, them: s.them, ...(s.tiebreak !== undefined ? { tiebreak: s.tiebreak } : {}) });
+  }
+  return sets;
 }
 
 export async function logTennis(_prev: LogState, form: FormData): Promise<LogState> {
@@ -57,9 +77,9 @@ export async function logTennis(_prev: LogState, form: FormData): Promise<LogSta
   let aces: number | null = null;
   let doubleFaults: number | null = null;
   if (type === "match") {
-    const score = String(form.get("score") ?? "").trim();
-    sets = score ? parseSets(score) : [];
-    if (score && !sets.length) return fail('Couldn\'t read the score. Write your games first, like "6-4 3-6 7-6(5)".');
+    const score = readSets(form.get("sets"));
+    if (!score) return fail("Fill in both boxes for each set, or leave both empty.");
+    sets = score;
     const a = optionalInt(form.get("aces"), 99);
     const d = optionalInt(form.get("doubleFaults"), 99);
     if (a === "bad" || d === "bad") return fail("Aces and double faults should be whole numbers.");
@@ -67,12 +87,15 @@ export async function logTennis(_prev: LogState, form: FormData): Promise<LogSta
     doubleFaults = d;
   }
 
-  const won = sets.filter((s) => s.me > s.them).length;
-  const lost = sets.length - won;
+  const photos = form.getAll("photos").filter((p): p is File => p instanceof File && p.size > 0);
+  if (photos.length > MAX_PHOTOS || photos.some((p) => p.type !== "image/jpeg")) {
+    return fail(`Add up to ${MAX_PHOTOS} photos.`);
+  }
+
   const details: TennisDetails = {
     type,
     sets,
-    result: won === lost ? null : won > lost ? "won" : "lost",
+    result: setWinner(sets),
     aces,
     doubleFaults,
     effort,
@@ -129,5 +152,19 @@ export async function logTennis(_prev: LogState, form: FormData): Promise<LogSta
   }
   if (error || !saved) return fail(error ?? "Hevy didn't return the saved workout.");
 
-  redirect(`/?logged=${encodeURIComponent(SESSION_LABELS[type])}`);
+  // The workout is saved by now, so a failed photo must not fail the form:
+  // trying again would save the session twice. One at a time keeps the order.
+  let photosFailed = 0;
+  for (const photo of photos) {
+    try {
+      await uploadWorkoutImage(token, saved.id, photo);
+    } catch (e) {
+      photosFailed++;
+      console.error("Photo upload failed", e instanceof HevyError ? `${e.message} ${e.body}` : e);
+    }
+  }
+
+  const query = new URLSearchParams({ logged: SESSION_LABELS[type] });
+  if (photosFailed) query.set("photosFailed", String(photosFailed));
+  redirect(`/?${query}`);
 }

@@ -40,6 +40,13 @@ export type TennisDetails = {
 
 export const TENNIS_MARK = "🎾";
 
+/** Who took more sets; null when level. */
+export function setWinner(sets: SetScore[]): "won" | "lost" | null {
+  const won = sets.filter((s) => s.me > s.them).length;
+  const lost = sets.filter((s) => s.me < s.them).length;
+  return won === lost ? null : won > lost ? "won" : "lost";
+}
+
 // ---------- Writing ----------
 
 export function formatSets(sets: SetScore[]): string {
@@ -107,7 +114,8 @@ export function parseSets(text: string): SetScore[] {
     if (/^0\d/.test(m[2])) continue; // 7:05 is a time, not a set
     const me = Number(m[1]);
     const them = Number(m[2]);
-    if (!isValidSet(me, them)) continue;
+    // On a score line trust the numbers: a set can stop early, like 5-3.
+    if (!scoreLine && !isValidSet(me, them)) continue;
     sets.push(m[3] != null ? { me, them, tiebreak: Number(m[3]) } : { me, them });
   }
   return sets;

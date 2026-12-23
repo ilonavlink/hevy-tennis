@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { SESSION_LABELS, SESSION_TYPES, type SessionType } from "@/lib/tennis-format";
+import { PhotoInput, type Photo } from "./photo-input";
+import { draftsToSets, EMPTY_SET, ScoreInput, type SetDraft } from "./score-input";
 import { logTennis, type LogState } from "./actions";
 
 const DURATIONS = [45, 60, 90, 120];
@@ -33,21 +35,21 @@ export function LogForm() {
   const [endedNow, setEndedNow] = useState(v.when !== "custom");
   const [endedAt, setEndedAt] = useState(v.endedAt ?? "");
 
+  const [sets, setSets] = useState<SetDraft[]>([EMPTY_SET]);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+
   // The browser knows the local time zone; the server doesn't.
   function submit(form: FormData) {
     const end = endedNow || !endedAt ? new Date() : new Date(endedAt);
     form.set("endIso", end.toISOString());
+    // Half-filled rows are sent as "null", which the server explains.
+    form.set("sets", JSON.stringify(draftsToSets(sets)));
+    photos.forEach((p, i) => form.append("photos", p.blob, `photo-${i + 1}.jpg`));
     formAction(form);
   }
 
   return (
     <form action={submit} className="space-y-6">
-      {state.error && (
-        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
-          {state.error}
-        </p>
-      )}
-
       <Field label="Session">
         <div className="grid grid-cols-4 gap-2">
           {SESSION_TYPES.map((t) => (
@@ -142,14 +144,8 @@ export function LogForm() {
 
       {type === "match" && (
         <>
-          <Field label="Score (your games first)">
-            <input
-              name="score"
-              defaultValue={v.score}
-              placeholder="6-4 3-6 7-6(5)"
-              autoComplete="off"
-              className="w-full rounded-lg border border-neutral-500/30 bg-transparent px-3 py-2"
-            />
+          <Field label="Score (games in each set)">
+            <ScoreInput sets={sets} onChange={setSets} />
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Aces">
@@ -186,6 +182,10 @@ export function LogForm() {
         />
       </Field>
 
+      <Field label="Photos (optional, up to 3)">
+        <PhotoInput photos={photos} onChange={setPhotos} />
+      </Field>
+
       <details className="text-sm">
         <summary className="cursor-pointer text-neutral-500">More options</summary>
         <div className="mt-3 space-y-3">
@@ -203,6 +203,12 @@ export function LogForm() {
           </label>
         </div>
       </details>
+
+      {state.error && (
+        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+          {state.error}
+        </p>
+      )}
 
       <button
         disabled={pending}

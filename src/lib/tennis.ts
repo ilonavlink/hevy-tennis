@@ -81,6 +81,7 @@ export type TennisSession = TennisDetails & {
   durationMin: number;
   /** "app" = logged with Court & Gym; "hevy" = logged by hand in Hevy. */
   source: "app" | "hevy";
+  photos: string[];
 };
 
 /** A workout is tennis if it has a tennis exercise or our 🎾 description. */
@@ -120,5 +121,6 @@ export function tennisSessionFrom(w: Workout, typeOverride?: SessionType): Tenni
     start: w.start_time,
     durationMin: Math.round(seconds / 60),
     source: own ? "app" : "hevy",
+    photos: (w.media ?? []).filter((m) => m.type === "image").map((m) => m.url),
   };
 }
