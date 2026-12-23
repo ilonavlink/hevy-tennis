@@ -11,6 +11,7 @@ const ZONE: Record<LoadSummary["zone"], { label: string; className: string }> = 
 };
 
 const PLAN_STYLE: Record<DayPlan["kind"], string> = {
+  done: "bg-green-600/15 text-green-600",
   match: "bg-yellow-400/20 text-yellow-700 dark:text-yellow-300",
   tennis: "bg-lime-500/15 text-lime-700 dark:text-lime-300",
   "gym-full": "bg-blue-600/15 text-blue-600",
@@ -113,7 +114,7 @@ export function WeekSection({
               }`}
             >
               <span className="font-semibold">{p.weekday}</span>
-              <span className="leading-tight">{SHORT[p.kind]}</span>
+              <span className="leading-tight">{p.kind === "done" ? `✓ ${p.label}` : SHORT[p.kind]}</span>
             </li>
           ))}
         </ul>
@@ -171,7 +172,7 @@ function formatDay(day: string) {
   return `${d} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]}`;
 }
 
-const SHORT: Record<DayPlan["kind"], string> = {
+const SHORT: Record<Exclude<DayPlan["kind"], "done">, string> = {
   match: "🏆 Match",
   tennis: "🎾 Tennis",
   "gym-full": "🏋️ Full gym",

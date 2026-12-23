@@ -22,7 +22,7 @@ import {
 export type DayPlan = {
   day: string;
   weekday: string;
-  kind: "match" | "tennis" | "gym-full" | "gym-upper" | "recovery" | "rest";
+  kind: "done" | "match" | "tennis" | "gym-full" | "gym-upper" | "recovery" | "rest";
   label: string;
   /** Recommended gym day (the best 1–2 of the week). */
   recommended: boolean;
@@ -41,12 +41,13 @@ export type PlanInput = {
   matches: string[];
   /** Weekdays (0 = Mon) the person usually plays. */
   tennisWeekdays: number[];
-  /** Days already done this week with tennis or gym, so we don't plan over them. */
+  /** What has already been done today, so we don't plan over it. */
+  doneToday?: { tennis: boolean; match: boolean; gym: boolean };
   gymSessionsPerWeek?: number;
 };
 
 export function planWeek(input: PlanInput): DayPlan[] {
-  const { today, matches, tennisWeekdays } = input;
+  const { today, matches, tennisWeekdays, doneToday: done } = input;
   const matchSet = new Set(matches);
   const isMatch = (d: string) => matchSet.has(d);
   const isTennis = (d: string) => isMatch(d) || tennisWeekdays.includes(weekdayOf(d));
@@ -55,6 +56,11 @@ export function planWeek(input: PlanInput): DayPlan[] {
     const day = addDays(today, i);
     const weekday = WEEKDAY_NAMES[weekdayOf(day)];
     const base = { day, weekday, recommended: false };
+    if (i === 0 && done && (done.tennis || done.gym)) {
+      const tennis = done.match ? "Match" : "Tennis";
+      const label = [done.tennis && tennis, done.gym && "Gym"].filter(Boolean).join(" + ");
+      return { ...base, kind: "done", label, reason: "Already done today." };
+    }
     if (isMatch(day)) return { ...base, kind: "match", label: "Match", reason: "Match day: warm up well, no gym." };
     if (isTennis(day))
       return { ...base, kind: "tennis", label: "Usual tennis", reason: "You usually play on this day." };
@@ -91,7 +97,8 @@ export function planWeek(input: PlanInput): DayPlan[] {
   const picked: DayPlan[] = [];
   for (const c of candidates) {
     if (picked.length >= wanted) break;
-    if (picked.every((p) => Math.abs(daysBetween(p.day, c.day)) >= 2)) picked.push(c);
+    const gymDays = [...picked.map((p) => p.day), ...(done?.gym ? [today] : [])];
+    if (gymDays.every((d) => Math.abs(daysBetween(d, c.day)) >= 2)) picked.push(c);
   }
   for (const p of picked) p.recommended = true;
   return plan;
@@ -146,7 +153,9 @@ export function tips(s: LoadSummary, plan: DayPlan[], matches: string[]): Tip[] 
       why: `${s.tennisSessions7} tennis sessions this week and only ${s.regionSets14.shoulders} shoulder sets in 2 weeks. Players with a history of shoulder pain tend to have weaker external rotation, so a few sets twice a week are worth the time.`,
     });
 
-  const next = matches.filter((m) => m >= s.today).sort()[0];
+  // A match that has been played today is no longer the next one.
+  const playedToday = plan[0]?.kind === "done" && plan[0].label.startsWith("Match");
+  const next = matches.filter((m) => (playedToday ? m > s.today : m >= s.today)).sort()[0];
   if (next) {
     const inDays = daysBetween(s.today, next);
     const when = inDays === 0 ? "today" : inDays === 1 ? "tomorrow" : `in ${inDays} days`;

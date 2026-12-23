@@ -24,8 +24,8 @@ type Slot = {
   match: RegExp[];
   /** Same movement: if the person already does one of these, that one wins. */
   same: RegExp;
-  /** Trains the same thing another way: used only if they do it and nothing from `same`. */
-  near?: RegExp;
+  /** Other ways to train it, best first: used only if they do it and nothing from `same`. */
+  near?: RegExp[];
   sets: number;
   /** Seconds are used instead when the exercise is timed. */
   reps: number;
@@ -66,13 +66,13 @@ export const ROUTINES: RoutineDef[] = [
     about: "About 50 minutes, for days without a match in the next 48 hours.",
     slots: [
       { name: "Box jump", why: "Explosive first step", role: "jump", same: /box jump|jump squat|broad jump|jumping lunge/i, match: [/^box jump/i, /^jump squat/i, /broad jump/i], sets: 3, reps: 4, rest: 90, note: "Step down, don't jump down. Every rep fast." },
-      { name: "Split squat", why: "Strength for lunging to the ball", role: "squat", same: /split squat|lunge(?!.*jump)|step.?up/i, near: /single leg (press|squat)|pistol/i, match: [/^bulgarian split squat( \(dumbbell\))?$/i, /split squat.*dumbbell/i, /lunge \(dumbbell\)/i, /split squat/i, /lunge/i], sets: 3, reps: 8, per: "leg", rest: 90 },
-      { name: "Single-leg deadlift", why: "Hamstrings and balance", role: "hinge", same: /single leg.*deadlift|romanian deadlift|good morning/i, near: /hip thrust|back extension|glute bridge/i, perIf: ONE_LEG, match: [/single leg romanian deadlift \(dumbbell\)/i, /single leg romanian deadlift/i, /romanian deadlift \(dumbbell\)/i], sets: 3, reps: 8, per: "leg", rest: 90 },
+      { name: "Split squat", why: "Strength for lunging to the ball", role: "squat", same: /split squat|lunge(?!.*jump)|step.?up/i, near: [/single leg (press|squat)|pistol/i], match: [/^bulgarian split squat( \(dumbbell\))?$/i, /split squat.*dumbbell/i, /lunge \(dumbbell\)/i, /split squat/i, /lunge/i], sets: 3, reps: 8, per: "leg", rest: 90 },
+      { name: "Single-leg deadlift", why: "Hamstrings and balance", role: "hinge", same: /(single|one).?leg.*deadlift/i, near: [/romanian deadlift|good morning/i, /hip thrust|back extension|glute bridge/i], perIf: ONE_LEG, match: [/single leg romanian deadlift \(dumbbell\)/i, /single leg romanian deadlift/i, /romanian deadlift \(dumbbell\)/i], sets: 3, reps: 8, per: "leg", rest: 90 },
       { name: "Row", why: "Back strength to slow the arm after a serve", role: "other", same: SAME_ROW, perIf: ONE_ARM, match: ROW, sets: 3, reps: 10, per: "arm", rest: 60 },
       { name: "Face pull", why: "Back of the shoulder, posture", role: "other", same: SAME_FACE_PULL, match: FACE_PULL, sets: 3, reps: 15, rest: 60 },
       { name: "Shoulder external rotation", why: "Rotator cuff", role: "other", same: SAME_ROTATION, match: ROTATION, sets: 2, reps: 15, per: "arm", rest: 45, note: "Light and slow, elbow at your side.", twoArmed: PULL_APART },
       { name: "Trunk rotation", why: "Rotation for groundstrokes", role: "other", same: /cable twist|wood ?chop|pallof|torso rotation|russian twist/i, match: [/cable twist/i, /wood ?chop/i, /pallof/i, /torso rotation/i, /russian twist/i], sets: 3, reps: 10, per: "side", rest: 45 },
-      { name: "Side plank", why: "A stable trunk", role: "other", same: /side plank/i, near: /^plank/i, perIf: /side/i, match: SIDE_PLANK, sets: 2, reps: 10, seconds: 30, per: "side", rest: 30 },
+      { name: "Side plank", why: "A stable trunk", role: "other", same: /side plank/i, near: [/^plank/i], perIf: /side/i, match: SIDE_PLANK, sets: 2, reps: 10, seconds: 30, per: "side", rest: 30 },
     ],
   },
   {
@@ -80,12 +80,12 @@ export const ROUTINES: RoutineDef[] = [
     title: "Tennis: Match week",
     about: "About 25 minutes. No jumps or heavy legs, so it fits the days before a match.",
     slots: [
-      { name: "Goblet squat", why: "Keeps the legs moving", role: "squat", light: true, same: /goblet squat/i, near: /^(?!.*(jump|split|pistol|single)).*(squat|leg press)/i, match: [/^goblet squat/i, /squat \(dumbbell\)/i, /squat \(bodyweight\)/i], sets: 2, reps: 8, rest: 60, note: "Light: stop well before it gets hard." },
+      { name: "Goblet squat", why: "Keeps the legs moving", role: "squat", light: true, same: /goblet squat/i, near: [/^(?!.*(jump|split|pistol|single)).*(squat|leg press)/i], match: [/^goblet squat/i, /squat \(dumbbell\)/i, /squat \(bodyweight\)/i], sets: 2, reps: 8, rest: 60, note: "Light: stop well before it gets hard." },
       { name: "Row", why: "Back strength", role: "other", same: SAME_ROW, perIf: ONE_ARM, match: ROW, sets: 2, reps: 10, per: "arm", rest: 60 },
       { name: "Face pull", why: "Back of the shoulder", role: "other", same: SAME_FACE_PULL, match: FACE_PULL, sets: 2, reps: 15, rest: 45 },
       { name: "Shoulder external rotation", why: "Rotator cuff", role: "other", same: SAME_ROTATION, match: ROTATION, sets: 2, reps: 15, per: "arm", rest: 45, note: "Light and slow, elbow at your side.", twoArmed: PULL_APART },
-      { name: "Dead bug", why: "Trunk control", role: "other", same: /dead ?bug|bird ?dog|hollow/i, near: /leg raise|crunch|ab wheel/i, match: [/^dead ?bug/i, /bird ?dog/i, /hollow/i], sets: 2, reps: 10, seconds: 30, rest: 30 },
-      { name: "Side plank", why: "A stable trunk", role: "other", same: /side plank/i, near: /^plank/i, perIf: /side/i, match: SIDE_PLANK, sets: 2, reps: 10, seconds: 30, per: "side", rest: 30 },
+      { name: "Dead bug", why: "Trunk control", role: "other", same: /dead ?bug|bird ?dog|hollow/i, near: [/leg raise|crunch|ab wheel/i], match: [/^dead ?bug/i, /bird ?dog/i, /hollow/i], sets: 2, reps: 10, seconds: 30, rest: 30 },
+      { name: "Side plank", why: "A stable trunk", role: "other", same: /side plank/i, near: [/^plank/i], perIf: /side/i, match: SIDE_PLANK, sets: 2, reps: 10, seconds: 30, per: "side", rest: 30 },
     ],
   },
 ];
@@ -184,8 +184,7 @@ export function pickExercises(def: RoutineDef, catalogue: CatalogueItem[], histo
   const usable = catalogue.filter((t) => !/distance/.test(t.type));
 
   // Own exercises count here too: someone may have added a rotation Hevy lacks.
-  const mostUsed = (re: RegExp | undefined) =>
-    re &&
+  const mostUsed = (re: RegExp) =>
     usable
       .filter((t) => history.has(t.id) && !taken.has(t.id) && re.test(t.title))
       .sort((a, b) => history.get(b.id)!.workouts - history.get(a.id)!.workouts)[0];
@@ -198,7 +197,7 @@ export function pickExercises(def: RoutineDef, catalogue: CatalogueItem[], histo
   };
 
   return def.slots.map((slot) => {
-    const known = mostUsed(slot.same) ?? mostUsed(slot.near);
+    const known = [slot.same, ...(slot.near ?? [])].map(mostUsed).find(Boolean);
     const choice = known ? { t: known, substitute: false } : firstChoice(slot);
     if (!choice) return { slot, exercise: null, substitute: false, workouts: 0, weightKg: null };
     const { t: exercise, substitute } = choice;

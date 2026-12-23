@@ -92,7 +92,13 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
   const summary = summarize(data.activities, today);
   const tennisWeekdays = usualTennisWeekdays(data.activities, today);
   const matches = upcoming.map((m) => m.day);
-  const plan = planWeek({ today, matches, tennisWeekdays });
+  const todays = data.activities.filter((a) => a.day === today);
+  const doneToday = {
+    tennis: todays.some((a) => a.kind === "tennis"),
+    match: todays.some((a) => a.tennisType === "match"),
+    gym: todays.some((a) => a.kind === "gym"),
+  };
+  const plan = planWeek({ today, matches, tennisWeekdays, doneToday });
   const advice = tips(summary, plan, matches);
   const fmt = (iso: string) => formatDate(iso, tz);
 

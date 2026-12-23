@@ -132,3 +132,12 @@ test("days since the last session with weights", () => {
   assert.equal(daysSinceWeights([tennis, done("t3", "2026-12-02T12:00:00Z")], now), 21);
   assert.equal(daysSinceWeights([tennis], now), null);
 });
+
+test("a single-leg deadlift they know beats a more frequent two-legged one", () => {
+  const rdl: CatalogueItem = { id: "rdl", title: "Romanian Deadlift (Barbell)", type: "weight_reps", is_custom: false };
+  const pick = (...w: ReturnType<typeof done>[]) =>
+    pickExercises(full, [...more, rdl], readHistory(w)).find((p) => p.slot.name === "Single-leg deadlift")!;
+  const twice = [done("rdl", "2026-10-01"), done("rdl", "2026-10-08")];
+  assert.equal(pick(...twice, done("t2", "2026-11-29")).exercise!.id, "t2");
+  assert.equal(pick(...twice, done("thrust", "2026-11-01"), done("thrust", "2026-11-02"), done("thrust", "2026-11-03")).exercise!.id, "rdl");
+});

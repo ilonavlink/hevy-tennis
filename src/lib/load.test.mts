@@ -110,3 +110,21 @@ test("tips flag a long gym break and missing shoulder work", () => {
   assert.ok(titles.includes("Add shoulder prehab"));
   assert.ok(titles.some((t) => t.startsWith("Best gym day")));
 });
+
+test("a day that is already done isn't planned again", () => {
+  // Wed 23 Dec, match played; usual tennis Mon, Tue, Fri.
+  const base = { today: "2026-12-23", matches: ["2026-12-23"], tennisWeekdays: [0, 1, 4] };
+  const plan = planWeek({ ...base, doneToday: { tennis: true, match: true, gym: false } });
+  assert.equal(plan[0].kind, "done");
+  assert.equal(plan[0].label, "Match");
+  assert.equal(plan[0].recommended, false);
+  assert.equal(plan.filter((p) => p.recommended)[0].weekday, "Sat");
+  const titles = tips(summarize([], base.today), plan, base.matches).map((t) => t.title);
+  assert.ok(!titles.includes("Match today"));
+});
+
+test("gym done today: the next gym day is at least 2 days away", () => {
+  const plan = planWeek({ today: "2026-12-23", matches: [], tennisWeekdays: [], doneToday: { tennis: false, match: false, gym: true } });
+  assert.equal(plan[0].label, "Gym");
+  assert.deepEqual(plan.filter((p) => p.recommended).map((p) => p.weekday), ["Fri", "Sun"]);
+});
