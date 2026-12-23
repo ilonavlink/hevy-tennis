@@ -7,6 +7,7 @@ import { getSavedRoutines } from "@/lib/routines";
 import { createRoutinesAction } from "./actions";
 import { CreateButton } from "./create-button";
 import { FREE_ROUTINES, PlanSpots } from "./spots";
+import { WhyThisWay } from "./why";
 
 const STATUS: Record<string, { ok: boolean; text: string }> = {
   created: { ok: true, text: `Created in Hevy. Open Workout → Routines → ${FOLDER_TITLE}.` },
@@ -26,6 +27,8 @@ export default function ProgramPage(props: PageProps<"/program">) {
       <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
         <Program {...props} />
       </Suspense>
+      <WhyThisWay />
+      <p className="text-xs text-neutral-500">General training guidance, not medical advice. Skip anything that hurts.</p>
     </main>
   );
 }
@@ -113,7 +116,6 @@ async function Program({ searchParams }: PageProps<"/program">) {
           <CreateButton label="Create both in my Hevy" />
         </form>
       )}
-      <p className="text-xs text-neutral-500">General training guidance, not medical advice. Skip anything that hurts.</p>
     </>
   );
 }

@@ -5,7 +5,9 @@
 // Sources for the rules (general S&C guidance for racket sports):
 // - heavy lower-body strength work is best kept ≥ 48 h before a match;
 // - the day after a match is for recovery or upper body;
-// - acute:chronic load ratio above ~1.5 is a spike worth smoothing out;
+// - a week far above the usual load is worth smoothing out. The ratio only
+//   compares weeks: it doesn't predict injuries (Impellizzeri et al., 2020,
+//   https://pmc.ncbi.nlm.nih.gov/articles/PMC7534938/), so tips never say so;
 // - two short strength sessions a week (legs, rotational core, shoulder
 //   prehab) are the usual target for recreational players.
 
@@ -103,7 +105,7 @@ export function tips(s: LoadSummary, plan: DayPlan[], matches: string[]): Tip[] 
     out.push({
       level: "warn",
       title: "Load spike: make the next gym session light",
-      why: `This week's load (${s.acute} AU) is ${ratio}× your 4-week average (${s.chronic} AU). Jumps above ~1.5× are linked to more overuse niggles; keep tennis as planned and drop gym volume by about a third.`,
+      why: `This week's load (${s.acute} AU) is ${ratio}× your 4-week average (${s.chronic} AU). That is a big jump from what you are used to; keep tennis as planned and drop gym volume by about a third. The ratio compares weeks, it does not predict injuries.`,
     });
   else if (s.zone === "rising")
     out.push({
@@ -121,14 +123,14 @@ export function tips(s: LoadSummary, plan: DayPlan[], matches: string[]): Tip[] 
     out.push({
       level: "good",
       title: "Load is steady",
-      why: `This week is ${ratio}× your 4-week average, inside the 0.8–1.3 range where load is building safely.`,
+      why: `This week is ${ratio}× your 4-week average, so close to what you are used to. How you feel still matters more than the number.`,
     });
 
   if (s.daysSinceGym == null || s.daysSinceGym >= 10)
     out.push({
       level: "warn",
       title: s.daysSinceGym == null ? "No gym sessions found" : `No gym for ${s.daysSinceGym} days`,
-      why: "Even one 40-minute strength session a week (legs, core, shoulders) protects knees and shoulders and adds power to serves and groundstrokes.",
+      why: "Even one 40-minute strength session a week (legs, back, shoulders) is a useful addition: resistance training has been shown to raise serve speed a little.",
     });
   else if (s.daysSinceLegs == null || s.daysSinceLegs >= 14)
     out.push({
@@ -141,7 +143,7 @@ export function tips(s: LoadSummary, plan: DayPlan[], matches: string[]): Tip[] 
     out.push({
       level: "info",
       title: "Add shoulder prehab",
-      why: `${s.tennisSessions7} tennis sessions this week and only ${s.regionSets14.shoulders} shoulder sets in 2 weeks. External rotations and face pulls twice a week keep the serving shoulder healthy.`,
+      why: `${s.tennisSessions7} tennis sessions this week and only ${s.regionSets14.shoulders} shoulder sets in 2 weeks. Players with a history of shoulder pain tend to have weaker external rotation, so a few sets twice a week are worth the time.`,
     });
 
   const next = matches.filter((m) => m >= s.today).sort()[0];
