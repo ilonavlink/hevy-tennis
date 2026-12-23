@@ -47,7 +47,7 @@ async function modeToday(userId: string): Promise<Mode> {
 export type CreateResult = { created: RoutineKind[]; existed: RoutineKind[]; limitReached: boolean };
 
 /** Creates the routines that aren't there yet. Never deletes or replaces any. */
-export async function createRoutines(userId: string, token: string): Promise<CreateResult> {
+export async function createRoutines(userId: string, token: string, kinds: RoutineKind[]): Promise<CreateResult> {
   const [templates, routines, folders, saved, mode] = await Promise.all([
     getAllExerciseTemplates(token),
     getAllRoutines(token),
@@ -58,7 +58,7 @@ export async function createRoutines(userId: string, token: string): Promise<Cre
   const result: CreateResult = { created: [], existed: [], limitReached: false };
   let folderId = folders.find((f) => f.title === FOLDER_TITLE)?.id ?? null;
 
-  for (const def of ROUTINES) {
+  for (const def of ROUTINES.filter((r) => kinds.includes(r.kind))) {
     const known = saved.find((s) => s.kind === def.kind);
     if (routines.some((r) => r.id === known?.routine_id || r.title === def.title)) {
       result.existed.push(def.kind);

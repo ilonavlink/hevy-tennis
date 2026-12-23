@@ -1,19 +1,18 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { getAllExerciseTemplates, getAllRoutines, HevyError } from "@/lib/hevy";
+import { getAllExerciseTemplates, getAllRoutines, getUserInfo, HevyError } from "@/lib/hevy";
 import { describeSets, FOLDER_TITLE, pickExercises, ROUTINES } from "@/lib/program";
 import { getSavedRoutines } from "@/lib/routines";
 import { createRoutinesAction } from "./actions";
 import { CreateButton } from "./create-button";
-
-const FREE_ROUTINES = 4;
+import { FREE_ROUTINES, PlanSpots } from "./spots";
 
 const STATUS: Record<string, { ok: boolean; text: string }> = {
   created: { ok: true, text: `Created in Hevy. Open Workout → Routines → ${FOLDER_TITLE}.` },
   existed: { ok: true, text: "Your routines are already in Hevy, nothing was changed." },
-  partial: { ok: false, text: "Created one routine. Hevy's free plan allows 4 in total, so the other didn't fit." },
-  limit: { ok: false, text: "Hevy's free plan allows 4 routines and you have them all. Remove one in Hevy, then try again." },
+  partial: { ok: false, text: "Created one routine. The other didn't fit in Hevy's free plan." },
+  limit: { ok: false, text: "Hevy says there's no room for another routine. Delete one in the Hevy app, then try again." },
   failed: { ok: false, text: "Something went wrong while creating the routines. Check Hevy before trying again." },
 };
 
@@ -38,12 +37,17 @@ async function Program({ searchParams }: PageProps<"/program">) {
 
   let loaded;
   try {
-    loaded = await Promise.all([getAllExerciseTemplates(token), getAllRoutines(token), getSavedRoutines(userId)]);
+    loaded = await Promise.all([
+      getAllExerciseTemplates(token),
+      getAllRoutines(token),
+      getSavedRoutines(userId),
+      getUserInfo(token),
+    ]);
   } catch (e) {
     if (!(e instanceof HevyError)) throw e;
     return <Note ok={false} text={`Couldn't load your exercises from Hevy (${e.status}). Please try again.`} />;
   }
-  const [templates, routines, saved] = loaded;
+  const [templates, routines, saved, user] = loaded;
 
   const programs = ROUTINES.map((def) => {
     const mine = saved.find((s) => s.kind === def.kind);
@@ -51,8 +55,8 @@ async function Program({ searchParams }: PageProps<"/program">) {
     return { def, picks: pickExercises(def, templates), inHevy, saved: inHevy ? mine : undefined };
   });
   const missing = programs.filter((p) => !p.inHevy).length;
-  // We can't see whether someone has Hevy Pro, so this is advice, not a block.
-  const freeSlots = Math.max(0, FREE_ROUTINES - routines.length);
+  const room = user.is_pro ? Infinity : FREE_ROUTINES - routines.length;
+  const createBoth = missing === ROUTINES.length && room >= missing;
 
   return (
     <>
@@ -62,6 +66,8 @@ async function Program({ searchParams }: PageProps<"/program">) {
         hours, the full routine drops the jumps and split squats, and gets them back afterwards. If you add, remove or
         reorder exercises in Hevy, it&apos;s yours and stays as you left it.
       </p>
+
+      {missing > 0 && <PlanSpots isPro={user.is_pro} routines={routines} missing={missing} />}
 
       {programs.map(({ def, picks, inHevy, saved }) => (
         <section key={def.kind} className="space-y-3 rounded-lg border border-neutral-500/20 p-4">
@@ -91,20 +97,18 @@ async function Program({ searchParams }: PageProps<"/program">) {
               </li>
             ))}
           </ul>
+          {!inHevy && !createBoth && room > 0 && (
+            <form action={createRoutinesAction}>
+              <input type="hidden" name="kind" value={def.kind} />
+              <CreateButton label="Create this one in my Hevy" />
+            </form>
+          )}
         </section>
       ))}
 
-      {missing > 0 && (
-        <form action={createRoutinesAction} className="space-y-2">
-          <CreateButton label={missing === ROUTINES.length ? freeSlots === 1 ? "Create in my Hevy" : "Create both in my Hevy" : "Create the missing one in my Hevy"} />
-          <p className="text-center text-xs text-neutral-500">
-            You have {routines.length} routine{routines.length === 1 ? "" : "s"} now, and Hevy&apos;s free plan allows{" "}
-            {FREE_ROUTINES}.
-            {freeSlots === 0 && " Without Hevy Pro you'd need to remove one first."}
-            {freeSlots === 1 &&
-              missing === 2 &&
-              " Without Hevy Pro only Full gym will be created. It gets lighter before matches by itself, so it works on its own."}
-          </p>
+      {createBoth && (
+        <form action={createRoutinesAction}>
+          <CreateButton label="Create both in my Hevy" />
         </form>
       )}
       <p className="text-xs text-neutral-500">General training guidance, not medical advice. Skip anything that hurts.</p>

@@ -211,6 +211,11 @@ export function getWorkout(token: string, workoutId: string) {
   return hevyFetch<Workout>(token, `/v1/workouts/${encodeURIComponent(workoutId)}`);
 }
 
+export async function getUserInfo(token: string): Promise<{ username: string; is_pro: boolean }> {
+  const res = await hevyFetch<{ data: { username: string; is_pro: boolean } }>(token, "/v1/user/info");
+  return res.data;
+}
+
 // ---------- Routines ----------
 
 export type Routine = {
