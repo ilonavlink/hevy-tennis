@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { syncRoutinesQuietly } from "@/lib/routines";
 import { getSession, isLoggedIn } from "@/lib/session";
 import { SESSION_TYPES, type SessionType } from "@/lib/tennis-format";
-import { addMatch, removeMatch, setSessionType } from "@/lib/users";
+import { addMatch, getAccessToken, removeMatch, setSessionType } from "@/lib/users";
 
 async function currentUserId() {
   const s = await getSession();
@@ -24,12 +26,16 @@ export async function addMatchAction(form: FormData) {
   const day = String(form.get("day") ?? "");
   if (!DAY_RE.test(day)) return;
   const note = String(form.get("note") ?? "").trim().slice(0, 100) || null;
-  await addMatch(await currentUserId(), day, note);
+  const userId = await currentUserId();
+  await addMatch(userId, day, note);
+  after(() => syncRoutinesQuietly(userId, () => getAccessToken(userId)));
   revalidatePath("/");
 }
 
 export async function removeMatchAction(day: string) {
   if (!DAY_RE.test(day)) return;
-  await removeMatch(await currentUserId(), day);
+  const userId = await currentUserId();
+  await removeMatch(userId, day);
+  after(() => syncRoutinesQuietly(userId, () => getAccessToken(userId)));
   revalidatePath("/");
 }

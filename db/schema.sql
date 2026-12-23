@@ -41,3 +41,17 @@ CREATE TABLE IF NOT EXISTS webhook_events (
   result       text,
   PRIMARY KEY (user_id, workout_id)
 );
+
+-- Tennis S&C routines we created in Hevy. The snapshot is the normal (not
+-- lightened) version, so the full routine can be restored after a match.
+CREATE TABLE IF NOT EXISTS routines (
+  user_id    text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       text NOT NULL CHECK (kind IN ('full', 'short')),
+  routine_id text NOT NULL,
+  mode       text NOT NULL DEFAULT 'normal' CHECK (mode IN ('normal', 'light')),
+  snapshot   jsonb NOT NULL,
+  paused     boolean NOT NULL DEFAULT false,  -- rearranged in Hevy: leave it alone
+  syncing_at timestamptz,                     -- one update at a time
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, kind)
+);

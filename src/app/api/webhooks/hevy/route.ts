@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getWorkout, HevyError } from "@/lib/hevy";
+import { syncRoutines } from "@/lib/routines";
 import { tennisSessionFrom } from "@/lib/tennis";
 import { getAccessToken } from "@/lib/users";
 
@@ -49,11 +50,11 @@ async function processWorkout(userId: string, workoutId: string) {
     const token = await getAccessToken(userId);
     const workout = await getWorkout(token, workoutId);
     const tennis = tennisSessionFrom(workout);
-    // Stage 4 will adjust the tennis S&C routines here. For now we record
-    // what arrived, so the pipeline can be checked end to end.
     result = tennis
       ? `tennis ${tennis.type ?? "untyped"} ${tennis.durationMin} min`
       : `other: ${workout.exercises.length} exercises`;
+    // Every saved workout is also a chance to catch up with the calendar.
+    result += `; ${await syncRoutines(userId, async () => token)}`;
   } catch (e) {
     result = `error: ${e instanceof HevyError ? e.status : e instanceof Error ? e.message : "unknown"}`;
     console.error("Webhook processing failed", userId, workoutId, e);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { isConfigured } from "@/lib/env";
@@ -6,6 +7,7 @@ import { HevyError } from "@/lib/hevy";
 import { loadActivities, userTimeZone } from "@/lib/activities";
 import { planWeek, tips } from "@/lib/advice";
 import { dayKey, summarize, usualTennisWeekdays } from "@/lib/load";
+import { syncRoutinesQuietly } from "@/lib/routines";
 import { tennisSessionFrom, type TennisSession } from "@/lib/tennis";
 import { getMatches, getSessionTypes, setUserTimeZone } from "@/lib/users";
 import { SetTypeButtons } from "./session-type";
@@ -71,6 +73,8 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
     getMatches(userId, today),
     setUserTimeZone(userId, tz), // webhooks need it when no browser is around
   ]);
+  // A match can come within 48 h without anything being saved: check on visits too.
+  after(() => syncRoutinesQuietly(userId, async () => token));
   let data: Awaited<ReturnType<typeof loadActivities>> = { workouts: [], activities: [] };
   let apiError: string | null = null;
   try {
@@ -117,6 +121,12 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
         className="block rounded-full bg-blue-600 py-3 text-center font-medium text-white hover:bg-blue-500"
       >
         + Log tennis
+      </Link>
+      <Link
+        href="/program"
+        className="block rounded-full border border-blue-600 py-3 text-center font-medium text-blue-600 hover:bg-blue-600/10"
+      >
+        Gym routines for tennis
       </Link>
 
       {apiError && <ErrorBox text={apiError} />}

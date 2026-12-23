@@ -1,5 +1,6 @@
 // Thin client for the Hevy public API (https://developers.hevy.com/docs).
 import { env } from "./env";
+import type { RoutineExercise } from "./program";
 
 export const HEVY_AUTHORIZE_URL = "https://hevy.com/oauth/authorize";
 const HEVY_TOKEN_URL = "https://hevy.com/api/token";
@@ -208,4 +209,92 @@ export function toHevyRpe(effort: number | null): number | null {
 
 export function getWorkout(token: string, workoutId: string) {
   return hevyFetch<Workout>(token, `/v1/workouts/${encodeURIComponent(workoutId)}`);
+}
+
+// ---------- Routines ----------
+
+export type Routine = {
+  id: string;
+  title: string;
+  folder_id: number | null;
+  exercises: RoutineExercise[];
+};
+
+export type RoutineBody = {
+  title: string;
+  folder_id: number | null;
+  /** Left out on updates: reading a routine doesn't return its notes. */
+  notes?: string;
+  exercises: RoutineExercise[];
+};
+
+/** Keeps only the fields Hevy accepts back (reads also carry ids and indexes). */
+function toRoutineExercise(x: RoutineExercise): RoutineExercise {
+  return {
+    exercise_template_id: x.exercise_template_id,
+    superset_id: x.superset_id ?? null,
+    rest_seconds: x.rest_seconds ?? null,
+    pinned_notes: (x.pinned_notes ?? []).map((n) => ({ content: n.content })),
+    sets: x.sets.map((s) => ({
+      type: s.type,
+      weight_kg: s.weight_kg ?? null,
+      reps: s.reps ?? null,
+      distance_meters: s.distance_meters ?? null,
+      duration_seconds: s.duration_seconds ?? null,
+      custom_metric: s.custom_metric ?? null,
+      ...(s.rep_range ? { rep_range: s.rep_range } : {}),
+    })),
+  };
+}
+
+const cleanBody = (r: RoutineBody) => JSON.stringify({ routine: { ...r, exercises: r.exercises.map(toRoutineExercise) } });
+
+/** The docs promise an object here, but creating a workout returns a list, so accept both. */
+const one = <T>(v: T | T[]): T => (Array.isArray(v) ? v[0] : v);
+
+export async function getRoutine(token: string, id: string): Promise<Routine> {
+  const res = await hevyFetch<{ routine: Routine | Routine[] }>(token, `/v1/routines/${encodeURIComponent(id)}`);
+  const r = one(res.routine);
+  return { ...r, exercises: r.exercises.map(toRoutineExercise) };
+}
+
+export async function getAllRoutines(token: string): Promise<Pick<Routine, "id" | "title">[]> {
+  const all: Routine[] = [];
+  for (let page = 1; ; page++) {
+    const res = await hevyFetch<{ page_count: number; routines: Routine[] }>(token, `/v1/routines?page=${page}&pageSize=10`);
+    all.push(...res.routines);
+    if (page >= res.page_count) return all;
+  }
+}
+
+export async function createRoutine(token: string, routine: RoutineBody): Promise<Routine> {
+  const res = await hevyFetch<{ routine: Routine | Routine[] }>(token, "/v1/routines", {
+    method: "POST",
+    body: cleanBody(routine),
+  });
+  return one(res.routine);
+}
+
+export function updateRoutine(token: string, id: string, routine: RoutineBody) {
+  return hevyFetch<unknown>(token, `/v1/routines/${encodeURIComponent(id)}`, { method: "PUT", body: cleanBody(routine) });
+}
+
+export async function getRoutineFolders(token: string): Promise<{ id: number; title: string }[]> {
+  const all: { id: number; title: string }[] = [];
+  for (let page = 1; ; page++) {
+    const res = await hevyFetch<{ page_count: number; routine_folders: { id: number; title: string }[] }>(
+      token,
+      `/v1/routine_folders?page=${page}&pageSize=10`,
+    );
+    all.push(...res.routine_folders);
+    if (page >= res.page_count) return all;
+  }
+}
+
+export async function createRoutineFolder(token: string, title: string): Promise<{ id: number }> {
+  const res = await hevyFetch<{ id: number } | { routine_folder: { id: number } }>(token, "/v1/routine_folders", {
+    method: "POST",
+    body: JSON.stringify({ routine_folder: { title } }),
+  });
+  return "routine_folder" in res ? res.routine_folder : res;
 }
