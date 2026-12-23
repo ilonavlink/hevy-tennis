@@ -15,7 +15,7 @@ import { getSession, isLoggedIn } from "@/lib/session";
 
 const ERRORS: Record<string, string> = {
   access_denied: "You declined access in Hevy. Connect again whenever you're ready.",
-  invalid_state: "The login link expired or was opened twice. Please try again.",
+  invalid_state: "The login didn't finish in the browser where it started. Tap Connect again here. If you're in a private tab or inside another app, open this page in Safari or Chrome first.",
   token_exchange_failed: "Hevy didn't accept the login. Check the client ID, secret and redirect URI.",
   session_expired: "Your Hevy connection expired. Please connect again.",
 };

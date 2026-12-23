@@ -24,6 +24,12 @@ export async function GET(request: NextRequest) {
   const code = params.get("code");
   const state = params.get("state");
   if (!code || !state || !expectedState || !sameString(state, expectedState)) {
+    // No values here, only what is missing: enough to debug from the logs.
+    console.warn("OAuth state check failed", {
+      code: Boolean(code),
+      state: Boolean(state),
+      cookieState: Boolean(expectedState),
+    });
     await s.save();
     redirect("/?error=invalid_state");
   }
