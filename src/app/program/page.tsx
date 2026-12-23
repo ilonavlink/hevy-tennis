@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { getAllExerciseTemplates, getAllRoutines, getUserInfo, HevyError } from "@/lib/hevy";
+import { getAllExerciseTemplates, getAllRoutines, getIsPro, HevyError } from "@/lib/hevy";
 import { describeSets, FOLDER_TITLE, pickExercises, ROUTINES } from "@/lib/program";
 import { getSavedRoutines } from "@/lib/routines";
 import { createRoutinesAction } from "./actions";
@@ -41,13 +41,13 @@ async function Program({ searchParams }: PageProps<"/program">) {
       getAllExerciseTemplates(token),
       getAllRoutines(token),
       getSavedRoutines(userId),
-      getUserInfo(token),
+      getIsPro(token),
     ]);
   } catch (e) {
     if (!(e instanceof HevyError)) throw e;
     return <Note ok={false} text={`Couldn't load your exercises from Hevy (${e.status}). Please try again.`} />;
   }
-  const [templates, routines, saved, user] = loaded;
+  const [templates, routines, saved, isPro] = loaded;
 
   const programs = ROUTINES.map((def) => {
     const mine = saved.find((s) => s.kind === def.kind);
@@ -55,7 +55,9 @@ async function Program({ searchParams }: PageProps<"/program">) {
     return { def, picks: pickExercises(def, templates), inHevy, saved: inHevy ? mine : undefined };
   });
   const missing = programs.filter((p) => !p.inHevy).length;
-  const room = user.is_pro ? Infinity : FREE_ROUTINES - routines.length;
+  const room = isPro ? Infinity : FREE_ROUTINES - routines.length;
+  // Without knowing the plan, let people try: Hevy refuses safely if it is full.
+  const canCreate = room > 0 || isPro === null;
   const createBoth = missing === ROUTINES.length && room >= missing;
 
   return (
@@ -67,7 +69,7 @@ async function Program({ searchParams }: PageProps<"/program">) {
         reorder exercises in Hevy, it&apos;s yours and stays as you left it.
       </p>
 
-      {missing > 0 && <PlanSpots isPro={user.is_pro} routines={routines} missing={missing} />}
+      {missing > 0 && <PlanSpots isPro={isPro} routines={routines} missing={missing} />}
 
       {programs.map(({ def, picks, inHevy, saved }) => (
         <section key={def.kind} className="space-y-3 rounded-lg border border-neutral-500/20 p-4">
@@ -97,7 +99,7 @@ async function Program({ searchParams }: PageProps<"/program">) {
               </li>
             ))}
           </ul>
-          {!inHevy && !createBoth && room > 0 && (
+          {!inHevy && !createBoth && canCreate && (
             <form action={createRoutinesAction}>
               <input type="hidden" name="kind" value={def.kind} />
               <CreateButton label="Create this one in my Hevy" />

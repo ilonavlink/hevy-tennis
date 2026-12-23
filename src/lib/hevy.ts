@@ -211,9 +211,18 @@ export function getWorkout(token: string, workoutId: string) {
   return hevyFetch<Workout>(token, `/v1/workouts/${encodeURIComponent(workoutId)}`);
 }
 
-export async function getUserInfo(token: string): Promise<{ username: string; is_pro: boolean }> {
-  const res = await hevyFetch<{ data: { username: string; is_pro: boolean } }>(token, "/v1/user/info");
-  return res.data;
+/**
+ * Whether the account has Hevy Pro, or null when Hevy won't say. Profile data
+ * needs a permission we may not have, and nothing should break without it.
+ */
+export async function getIsPro(token: string): Promise<boolean | null> {
+  try {
+    const res = await hevyFetch<{ data: { is_pro?: boolean } }>(token, "/v1/user/info");
+    return res.data.is_pro ?? null;
+  } catch (e) {
+    if (e instanceof HevyError) return null;
+    throw e;
+  }
 }
 
 // ---------- Routines ----------
