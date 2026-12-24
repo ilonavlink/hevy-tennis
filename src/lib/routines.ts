@@ -26,7 +26,7 @@ import {
   type RoutineKind,
   type Snapshot,
 } from "./program";
-import { getMatches, getUserTimeZone } from "./users";
+import { getAccessToken, getMatches, getUserTimeZone } from "./users";
 
 export type SavedRoutine = {
   kind: RoutineKind;
@@ -150,4 +150,24 @@ export async function syncRoutinesQuietly(userId: string, getToken: () => Promis
   } catch (e) {
     console.error("Routine sync failed", e instanceof HevyError ? `${e.message} ${e.body}` : e);
   }
+}
+
+export type SyncAllResult = { checked: number; changed: number; failed: number };
+
+/** For the schedule: everyone whose full routine we still look after, one by one. */
+export async function syncAllRoutines(): Promise<SyncAllResult> {
+  const rows = (await sql()`
+    SELECT user_id FROM routines WHERE kind = 'full' AND NOT paused ORDER BY user_id`) as { user_id: string }[];
+  const result: SyncAllResult = { checked: rows.length, changed: 0, failed: 0 };
+  for (const { user_id } of rows) {
+    try {
+      // The token is only fetched when the routine has to change.
+      const outcome = await syncRoutines(user_id, () => getAccessToken(user_id));
+      if (outcome.startsWith("routine now")) result.changed++;
+    } catch (e) {
+      result.failed++;
+      console.error("Scheduled sync failed", e instanceof HevyError ? `${e.message} ${e.body}` : e);
+    }
+  }
+  return result;
 }
