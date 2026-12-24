@@ -20,6 +20,7 @@ import {
   pickExercises,
   planChange,
   readHistory,
+  routineNotes,
   ROUTINES,
   toLight,
   type Mode,
@@ -76,7 +77,7 @@ export async function createRoutines(userId: string, token: string, kinds: Routi
       const routine = await createRoutine(token, {
         title: def.title,
         folder_id: folderId,
-        notes: `${def.about} Leave 2–3 reps in the tank. Made with Court & Gym.`,
+        notes: routineNotes(def.kind),
         exercises: startMode === "light" ? toLight(snapshot) : snapshot.exercises,
       });
       await sql()`
@@ -126,6 +127,7 @@ export async function syncRoutines(userId: string, getToken: () => Promise<strin
       await updateRoutine(token, row.routine_id, {
         title: current.title,
         folder_id: current.folder_id,
+        notes: routineNotes(row.kind),
         exercises: change.exercises,
       });
     }

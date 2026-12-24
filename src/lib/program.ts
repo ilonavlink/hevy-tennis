@@ -90,6 +90,12 @@ export const ROUTINES: RoutineDef[] = [
   },
 ];
 
+/** The routine's own description in Hevy. */
+export function routineNotes(kind: RoutineKind): string {
+  const { about } = ROUTINES.find((r) => r.kind === kind)!;
+  return `${about} Leave 2–3 reps in the tank. Made with Court & Gym.`;
+}
+
 // ---------- Shapes shared with the Hevy API ----------
 
 export type RoutineSet = {

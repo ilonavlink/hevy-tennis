@@ -258,8 +258,8 @@ export type Routine = {
 export type RoutineBody = {
   title: string;
   folder_id: number | null;
-  /** Left out on updates: reading a routine doesn't return its notes. */
-  notes?: string;
+  /** Required: an update without notes erases them, and reading a routine doesn't return them. */
+  notes: string;
   exercises: RoutineExercise[];
 };
 
