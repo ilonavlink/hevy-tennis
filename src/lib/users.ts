@@ -79,6 +79,8 @@ export async function getUserTimeZone(userId: string): Promise<string | null> {
 }
 
 export async function deleteUser(userId: string) {
+  // Not tied to the users table, so it doesn't go with it.
+  await sql()`DELETE FROM webhook_events WHERE user_id = ${userId}`;
   await sql()`DELETE FROM users WHERE id = ${userId}`;
 }
 
