@@ -127,11 +127,24 @@ export type Workout = {
 
 // ---------- Endpoints used so far ----------
 
-export function getWorkouts(token: string, page = 1, pageSize = 10) {
-  return hevyFetch<{ page: number; page_count: number; workouts: Workout[] }>(
-    token,
-    `/v1/workouts?page=${page}&pageSize=${pageSize}`,
-  );
+/** A new account may have nothing to list: treat "not found" as an empty page. */
+async function orEmpty<T>(request: Promise<T>, empty: T): Promise<T> {
+  try {
+    return await request;
+  } catch (e) {
+    if (e instanceof HevyError && e.status === 404) return empty;
+    throw e;
+  }
+}
+
+type WorkoutPage = { page: number; page_count: number; workouts: Workout[] };
+
+export function getWorkouts(token: string, page = 1, pageSize = 10): Promise<WorkoutPage> {
+  return orEmpty(hevyFetch<WorkoutPage>(token, `/v1/workouts?page=${page}&pageSize=${pageSize}`), {
+    page,
+    page_count: 0,
+    workouts: [],
+  });
 }
 
 /** The latest workouts, up to 10 pages of 10. */
@@ -283,7 +296,10 @@ export async function getRoutine(token: string, id: string): Promise<Routine> {
 export async function getAllRoutines(token: string): Promise<Pick<Routine, "id" | "title">[]> {
   const all: Routine[] = [];
   for (let page = 1; ; page++) {
-    const res = await hevyFetch<{ page_count: number; routines: Routine[] }>(token, `/v1/routines?page=${page}&pageSize=10`);
+    const res = await orEmpty(
+      hevyFetch<{ page_count: number; routines: Routine[] }>(token, `/v1/routines?page=${page}&pageSize=10`),
+      { page_count: 0, routines: [] },
+    );
     all.push(...res.routines);
     if (page >= res.page_count) return all;
   }
@@ -304,9 +320,12 @@ export function updateRoutine(token: string, id: string, routine: RoutineBody) {
 export async function getRoutineFolders(token: string): Promise<{ id: number; title: string }[]> {
   const all: { id: number; title: string }[] = [];
   for (let page = 1; ; page++) {
-    const res = await hevyFetch<{ page_count: number; routine_folders: { id: number; title: string }[] }>(
-      token,
-      `/v1/routine_folders?page=${page}&pageSize=10`,
+    const res = await orEmpty(
+      hevyFetch<{ page_count: number; routine_folders: { id: number; title: string }[] }>(
+        token,
+        `/v1/routine_folders?page=${page}&pageSize=10`,
+      ),
+      { page_count: 0, routine_folders: [] },
     );
     all.push(...res.routine_folders);
     if (page >= res.page_count) return all;
