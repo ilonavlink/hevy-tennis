@@ -10,7 +10,9 @@ import { dayKey, summarize, usualTennisWeekdays } from "@/lib/load";
 import { syncRoutinesQuietly } from "@/lib/routines";
 import { tennisSessionFrom, type TennisSession } from "@/lib/tennis";
 import { getMatches, getSessionTypes, setUserTimeZone } from "@/lib/users";
+import { Landing } from "./landing";
 import { SetTypeButtons } from "./session-type";
+import { StartHere } from "./start-here";
 import { WeekSection } from "./week";
 import { formatSets, SESSION_LABELS } from "@/lib/tennis-format";
 import { getSession, isLoggedIn } from "@/lib/session";
@@ -18,7 +20,7 @@ import { getSession, isLoggedIn } from "@/lib/session";
 const ERRORS: Record<string, string> = {
   access_denied: "You declined access in Hevy. Connect again whenever you're ready.",
   invalid_state: "The login didn't finish in the browser where it started. Tap Connect again here. If you're in a private tab or inside another app, open this page in Safari or Chrome first.",
-  token_exchange_failed: "Hevy didn't accept the login. Check the client ID, secret and redirect URI.",
+  token_exchange_failed: "Hevy didn't complete the login. Please try again in a minute.",
   session_expired: "Your Hevy connection expired. Please connect again.",
 };
 
@@ -52,15 +54,7 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
     return (
       <Shell>
         {errorText && <ErrorBox text={errorText} />}
-        <p className="text-neutral-500">
-          Log your tennis next to your lifts, and get gym advice that knows when your next match is.
-        </p>
-        <a
-          href="/api/auth/login"
-          className="inline-block rounded-full bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-500"
-        >
-          Connect with Hevy
-        </a>
+        <Landing />
       </Shell>
     );
   }
@@ -76,11 +70,12 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
   // A match can come within 48 h without anything being saved: check on visits too.
   after(() => syncRoutinesQuietly(userId, async () => token));
   let data: Awaited<ReturnType<typeof loadActivities>> = { workouts: [], activities: [] };
-  let apiError: string | null = null;
+  let apiError = false;
   try {
     data = await loadActivities(token, tz, types);
   } catch (e) {
-    apiError = e instanceof HevyError ? `${e.message}: ${e.body}` : String(e);
+    apiError = true;
+    console.error("Loading workouts failed", e instanceof HevyError ? `${e.message}: ${e.body}` : e);
   }
   const tennis = data.workouts
     .map((w) => tennisSessionFrom(w, types.get(w.id)))
@@ -89,6 +84,7 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
   const tennisIds = new Set(data.activities.filter((a) => a.kind === "tennis").map((a) => a.id));
   const other = data.workouts.filter((w) => !tennisIds.has(w.id)).slice(0, 5);
 
+  const empty = data.workouts.length === 0;
   const summary = summarize(data.activities, today);
   const tennisWeekdays = usualTennisWeekdays(data.activities, today);
   const matches = upcoming.map((m) => m.day);
@@ -135,27 +131,38 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
         Gym routines for tennis
       </Link>
 
-      {apiError && <ErrorBox text={apiError} />}
-      {!apiError && <WeekSection
+      {apiError && (
+        <ErrorBox text="Couldn't load your workouts from Hevy. Please reload the page in a minute. Nothing in Hevy was changed." />
+      )}
+      {!apiError && empty && <StartHere />}
+      {!apiError && (
+        <WeekSection
           summary={summary}
           plan={plan}
           tips={advice}
           tennisWeekdays={tennisWeekdays}
           matches={upcoming}
           today={today}
-        />}
+          empty={empty}
+        />
+      )}
 
-      <section className="space-y-2">
-        <h2 className="font-semibold">Recent tennis</h2>
-        {!apiError && tennis.length === 0 && (
-          <p className="text-neutral-500">No tennis in the last 8 weeks.</p>
-        )}
-        <ul className="divide-y divide-neutral-500/20 rounded-lg border border-neutral-500/20">
-          {tennis.map((t) => (
-            <TennisRow key={t.workoutId} s={t} fmt={fmt} />
-          ))}
-        </ul>
-      </section>
+      {!apiError && !empty && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Recent tennis</h2>
+          {tennis.length === 0 ? (
+            <p className="text-sm text-neutral-500">
+              No tennis in the last 8 weeks. Log a session here, or in Hevy with an exercise called “Tennis”.
+            </p>
+          ) : (
+            <ul className="divide-y divide-neutral-500/20 rounded-lg border border-neutral-500/20">
+              {tennis.map((t) => (
+                <TennisRow key={t.workoutId} s={t} fmt={fmt} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {other.length > 0 && (
         <section className="space-y-2">
@@ -174,10 +181,6 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
           </ul>
         </section>
       )}
-
-      <Link href="/explore" className="text-sm text-neutral-500 underline">
-        Developer: explore exercise templates →
-      </Link>
     </Shell>
   );
 }

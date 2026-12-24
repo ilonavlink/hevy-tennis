@@ -112,7 +112,7 @@ export function tips(s: LoadSummary, plan: DayPlan[], matches: string[]): Tip[] 
     out.push({
       level: "warn",
       title: "Load spike: make the next gym session light",
-      why: `This week's load (${s.acute} AU) is ${ratio}× your 4-week average (${s.chronic} AU). That is a big jump from what you are used to; keep tennis as planned and drop gym volume by about a third. The ratio compares weeks, it does not predict injuries.`,
+      why: `This week's load (${s.acute}) is ${ratio}× your 4-week average (${s.chronic}). That is a big jump from what you are used to; keep tennis as planned and drop gym volume by about a third. The ratio compares weeks, it does not predict injuries.`,
     });
   else if (s.zone === "rising")
     out.push({

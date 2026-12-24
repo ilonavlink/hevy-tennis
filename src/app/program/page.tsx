@@ -83,7 +83,7 @@ async function Program({ searchParams }: PageProps<"/program">) {
         <p className="rounded-lg border border-neutral-500/20 p-3 text-sm">
           {knownCount > 0
             ? `From your last ${workouts.length} workouts: ${knownCount} exercise${knownCount === 1 ? "" : "s"} you already do. `
-            : "We found no matching gym exercises in your recent workouts, so these are our tennis defaults. "}
+            : "We found no matching gym exercises in your recent workouts, so these are our tennis defaults. Weights are left empty: start light. "}
           {away != null && away >= 14 && `Your last session with weights was ${away} days ago, so start lighter than last time.`}
         </p>
       )}
