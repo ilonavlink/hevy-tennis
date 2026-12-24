@@ -107,7 +107,7 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
       {errorText && <ErrorBox text={errorText} />}
       {typeof logged === "string" && (
         <p className="rounded-lg border border-green-500/40 bg-green-500/10 p-3 text-sm">
-          ✔ {logged} saved to Hevy. It&apos;s in your Hevy history now.
+          ✔ {logged} saved to Hevy. You&apos;ll find it on your Hevy profile; it may not show up in the Home feed.
         </p>
       )}
       {typeof photosFailed === "string" && (

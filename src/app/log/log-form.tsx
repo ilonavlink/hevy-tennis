@@ -201,6 +201,10 @@ export function LogForm() {
             <input type="checkbox" name="private" defaultChecked={v.private === "on"} /> Hide from my
             Hevy followers
           </label>
+          <p className="text-xs text-neutral-500">
+            Sessions saved here go to your Hevy profile, but Hevy may not show them in the Home feed. If the feed matters
+            to you, log the session in Hevy instead: we&apos;ll pick it up from there.
+          </p>
         </div>
       </details>
 
