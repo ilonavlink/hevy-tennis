@@ -19,7 +19,7 @@ import { getSession, isLoggedIn } from "@/lib/session";
 
 const ERRORS: Record<string, string> = {
   access_denied: "You declined access in Hevy. Connect again whenever you're ready.",
-  invalid_state: "The login didn't finish in the browser where it started. Tap Connect again here. If you're in a private tab or inside another app, open this page in Safari or Chrome first.",
+  invalid_state: "One more tap: Hevy brought you back to a different browser than the one you started in. Tap Connect with Hevy again here to finish. If that doesn't help, open this page in a regular (not private) Safari or Chrome tab.",
   token_exchange_failed: "Hevy didn't complete the login. Please try again in a minute.",
   session_expired: "Your Hevy connection expired. Please connect again.",
 };
@@ -100,7 +100,8 @@ async function HomeContent({ searchParams }: PageProps<"/">) {
 
   return (
     <Shell>
-      {errorText && <ErrorBox text={errorText} />}
+      {/* Login started in another browser, but this one is already connected: nothing to fix. */}
+      {errorText && error !== "invalid_state" && <ErrorBox text={errorText} />}
       {typeof logged === "string" && (
         <p className="rounded-lg border border-green-500/40 bg-green-500/10 p-3 text-sm">
           ✔ {logged} saved to Hevy. You&apos;ll find it on your Hevy profile; it may not show up in the Home feed.
