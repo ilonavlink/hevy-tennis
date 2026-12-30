@@ -31,6 +31,8 @@ async function getRow(userId: string): Promise<UserRow | null> {
 }
 
 export class NotConnectedError extends Error {}
+/** Hevy says the refresh token is dead: revoked in Hevy, or already used. */
+export class ConnectionEndedError extends NotConnectedError {}
 
 /**
  * A valid access token for the user, refreshing it when it expires within a
@@ -50,6 +52,9 @@ export async function getAccessToken(userId: string): Promise<string> {
     // Someone else may have refreshed with this token a moment ago.
     const again = await getRow(userId);
     if (again && again.refresh_token !== row.refresh_token) return decrypt(again.access_token);
+    if (e instanceof HevyError && e.status === 400 && e.body.includes("invalid_grant")) {
+      throw new ConnectionEndedError("Hevy connection ended");
+    }
     if (e instanceof HevyError && e.status >= 400 && e.status < 500) {
       throw new NotConnectedError("Hevy refresh token rejected");
     }
@@ -82,6 +87,39 @@ export async function deleteUser(userId: string) {
   // Not tied to the users table, so it doesn't go with it.
   await sql()`DELETE FROM webhook_events WHERE user_id = ${userId}`;
   await sql()`DELETE FROM users WHERE id = ${userId}`;
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * For the schedule: delete everything about people who disconnected in Hevy
+ * itself. Hevy doesn't tell us, so we try to renew each expired token.
+ *
+ * A dead token can also mean another request is renewing it this very moment.
+ * So we wait, and only delete if the stored token is still the same one.
+ * Any other failure (Hevy down, wrong app secret) deletes nothing.
+ */
+export async function forgetDisconnected(waitMs = 10_000): Promise<number> {
+  const rows = (await sql()`
+    SELECT id, refresh_token FROM users WHERE expires_at < now()`) as Pick<UserRow, "id" | "refresh_token">[];
+  let forgotten = 0;
+  for (const row of rows) {
+    try {
+      await getAccessToken(row.id);
+    } catch (e) {
+      if (!(e instanceof ConnectionEndedError)) {
+        console.error("Connection check failed", e instanceof HevyError ? e.message : e);
+        continue;
+      }
+      await pause(waitMs);
+      const gone = await sql()`
+        DELETE FROM users WHERE id = ${row.id} AND refresh_token = ${row.refresh_token} RETURNING id`;
+      if (!gone.length) continue;
+      await sql()`DELETE FROM webhook_events WHERE user_id = ${row.id}`;
+      forgotten++;
+    }
+  }
+  return forgotten;
 }
 
 // ---------- Matches ----------
