@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 import { TimeZoneCookie } from "./time-zone-cookie";
 
@@ -27,6 +28,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <TimeZoneCookie />
         {children}
+        <footer className="mx-auto w-full max-w-xl px-6 pb-8 text-xs text-neutral-500">
+          Independent project, not run or endorsed by Hevy ·{" "}
+          <Link href="/privacy" className="underline">
+            Privacy
+          </Link>
+        </footer>
       </body>
     </html>
   );

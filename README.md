@@ -32,7 +32,7 @@ Built for [Hevy Labs](https://www.hevyapp.com/labs/). This is an independent pro
 - Login is Hevy OAuth. The app never sees a password or an API key.
 - It never edits workouts you already have, and never deletes anything in Hevy.
 - If you add, remove or reorder exercises in the full routine, the app stops updating it.
-- It stores encrypted tokens, your matches and session types, the routine details needed to restore it, and a short record of each webhook. It doesn't copy your workout history. **Disconnect** deletes all of it.
+- It stores encrypted tokens, your matches and session types, the routine details needed to restore it, and a short record of each webhook. It doesn't copy your workout history. **Disconnect** deletes all of it, and so does disconnecting in Hevy, at the next scheduled check. See the [privacy page](https://hevy-tennis.vercel.app/privacy).
 
 ## Where the rules come from
 
